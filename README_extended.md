@@ -547,6 +547,21 @@ annotator from the `.vocab` attribute:
 print(annotator.vocab)
 ```
 
+#### Refine the predicted bounds
+
+The bounds predicted by a `SynAnnotator` can be moved to the nearest edge of
+the sound. This helps on some datasets and not on others, so it is checked once
+on the training files, here `train_corpus`:
+
+```python
+train_predictions = annotator.predict(train_corpus)
+train_predictions = annotator.tune_refinement(train_corpus, train_predictions)
+```
+
+If it lowers the error, every later call to `.predict` applies it. The choice
+is saved with the annotator. Without this step, bounds are never refined. The
+dashboard does it on its own when it evaluates the model.
+
 #### Save an annotator to disk
 
 You can save an annotator on your computer using

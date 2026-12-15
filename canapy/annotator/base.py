@@ -27,6 +27,9 @@ class Annotator(abc.ABC):
 
     """
 
+    # Set by `SynAnnotator.tune_refinement`; None leaves the predicted bounds as they are
+    refinement_window = None
+
     def __init__(self):
         self._trained = False
         self._vocab = []

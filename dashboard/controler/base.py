@@ -750,7 +750,10 @@ class Controler:
             logger.info("Preparing for exportation.")
             corpus = mark_whole_corpus_as_train(self.corpus)
             logger.info(f"Training Annotator '{annotator_name}'.")
+            # same hyperparameters, more data: the choice made on the train set still holds
+            refinement_window = annotator.refinement_window
             annotator.fit(corpus)
+            annotator.refinement_window = refinement_window
             logger.info(f"Done!")
         else:
             annotator.fit(self.corpus)
@@ -793,6 +796,10 @@ class Controler:
 
     def annotate_syn(self):
         self.annotate("syn-esn", split="train")
+        # before the test set, whose predictions depend on the choice made here
+        self._pred_corpora["train"]["syn-esn"] = self._annotators["syn-esn"].tune_refinement(
+            query_split(self.corpus, "train"), self._pred_corpora["train"]["syn-esn"]
+        )
         self.annotate("syn-esn", split="test")
 
     def annotate_nsyn(self):

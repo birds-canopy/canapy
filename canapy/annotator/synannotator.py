@@ -5,6 +5,7 @@ import logging
 import numpy as np
 
 from .base import Annotator
+from .commons.boundary_refinement import tune_refinement
 from .commons.esn import init_esn_model, predict_with_esn, fit_esn_seq_by_seq
 from .commons.mfccs import load_mfccs_and_repeat_labels
 from .commons.postprocess import predictions_to_corpus, extract_vocab
@@ -168,6 +169,8 @@ class SynAnnotator(Annotator):
                 corpus, silence_tag=self.config.transforms.annots.silence_tag
             )
 
+            self.refinement_window = None
+
             return self
 
     def predict(self, corpus, return_raw=False, redo_transforms=False):
@@ -243,4 +246,48 @@ class SynAnnotator(Annotator):
             lonely_labels=lonely_labels,
             config=config,
             raw_preds=raw_preds,
+            # the refinement reads the audio itself, not its spectrograms
+            refinement_window=(
+                None if corpus.audio_directory is None else self.refinement_window
+            ),
         )
+
+    def tune_refinement(self, train_corpus, predictions):
+        """
+        Choose whether to refine the predicted bounds, from predictions already made.
+
+        The refinement is kept if it lowers the error on the training files; every
+        later call to `predict` then applies it. The choice holds until the next fit.
+
+        Parameters
+        ----------
+        train_corpus : Corpus
+            The annotated training files.
+        predictions : Corpus
+            What `predict` returned for these files, after the last fit.
+
+        Returns
+        -------
+        Corpus
+            The predictions, refined if the refinement is kept.
+
+        Example
+        -------
+            >>> my_annotator.fit(train_corpus)
+            >>> train_predictions = my_annotator.predict(train_corpus)
+            >>> train_predictions = my_annotator.tune_refinement(train_corpus, train_predictions)
+            >>> # From now on, `predict` refines the bounds if that helped on the training files
+            >>> predictions = my_annotator.predict(unannotated_corpus)
+
+        """
+        if (
+            self.refinement_window is not None  # these predictions are already refined
+            or not self.config.transforms.annots.get("boundary_refinement", True)
+            or train_corpus.audio_directory is None
+        ):
+            return predictions
+
+        self.refinement_window, predictions = tune_refinement(
+            train_corpus, predictions, self.config, self.config.model.syn.leak
+        )
+        return predictions

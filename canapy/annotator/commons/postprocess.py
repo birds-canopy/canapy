@@ -7,6 +7,7 @@ import pandas as pd
 from ...corpus import Corpus
 from ...timings import frames_to_seconds, frames_to_timed_df, seconds_to_audio
 from ...utils.arrays import to_structured
+from .boundary_refinement import refine_annots
 
 
 def extract_vocab(corpus, silence_tag):
@@ -244,6 +245,7 @@ def predictions_to_corpus(
     lonely_labels,
     config=None,
     raw_preds=None,
+    refinement_window=None,
 ):
     frame_dfs = []
     annot_dfs = []
@@ -270,6 +272,11 @@ def predictions_to_corpus(
                 min_silence_gap=min_silence_gap,
                 silence_tag=silence_tag,
                 lonely_labels=lonely_labels,
+            )
+
+        if refinement_window is not None:
+            annots = refine_annots(
+                annots, notated_path, refinement_window, config.transforms.audio
             )
 
         frame_dfs.append(frames)
