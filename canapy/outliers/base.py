@@ -223,6 +223,17 @@ def find_outliers(corpus, params=None, seed=None):
     return result
 
 
+def _best_shift(accuracy, zero):
+    """Index of the best shift: none if it is as good as any, else the middle of the
+    longest run of equally good shifts."""
+    best = accuracy == accuracy.max()
+    if best[zero]:
+        return zero
+    runs = np.split(np.flatnonzero(best), np.flatnonzero(np.diff(np.flatnonzero(best)) > 1) + 1)
+    longest = max(runs, key=len)
+    return int(longest[len(longest) // 2])
+
+
 def find_shifted_files(corpus, outliers, params=None):
     """Files whose segments rarely sound like their label, and the estimated shift
     of their annotations (see the module docstring).
@@ -275,7 +286,7 @@ def find_shifted_files(corpus, outliers, params=None):
                 _segment_features(file_segments, features, corpus.config, shift))) == labels)
             for shift in shifts
         ])
-        best = int(np.argmax(accuracy))
+        best = _best_shift(accuracy, zero)
         rows.append(dict(
             notated_path=path,
             segments=len(file_segments),

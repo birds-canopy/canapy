@@ -42,7 +42,7 @@ class ShiftTool(SubDash):
         )
         self.table.param.watch(self._on_select, "selection")
         self.none_found = pn.pane.Alert(
-            "No file with shifted annotations detected; any file can still be checked below.",
+            "No file with shifted annotations detected.",
             alert_type="success", visible=False,
         )
         self.file_select = pn.widgets.Select(name="File", options={}, width=340)
@@ -57,28 +57,29 @@ class ShiftTool(SubDash):
             name="Apply the shift to this file", button_type="warning", width=220, align="end"
         )
         self.apply_btn.on_click(self.on_click_apply)
-        self.msg = pn.pane.Markdown("", styles={"font-size": "12px", "color": "#16a34a"})
+        self.msg = pn.pane.Markdown("", styles={"font-size": "12px", "color": "#16a34a"}, visible=False)
         self.figure = pn.Column(sizing_mode="stretch_width")  # (the spectrogram of the file)
         self.player = pn.Column(sizing_mode="stretch_width")
 
+        self.file_card = pn.Card(
+            pn.Row(self.file_select, self.shift_slider, self.apply_btn),
+            self.figure,
+            self.player,
+            title="Check and shift a file", collapsed=True, sizing_mode="stretch_width",
+        )
+
         self.layout = pn.Column(
-            pn.pane.Markdown("### 3. Shifted annotations", margin=(10, 0, 6, 0)),
             pn.pane.Markdown(
-                "Files whose segments rarely sound like their label: their annotations may be "
-                "shifted in time (best shift: the shift of the annotations agreeing best with "
-                "the other files). Click a file (or choose any file), adjust the shift while "
-                "looking at the bands (top: the annotations, below: shifted) and listening, then "
+                "The best shift is an estimate: check on the spectrogram that the lower band "
+                "(shifted annotations) lines up with the sounds, adjust it if needed, then "
                 "apply it.",
                 styles={"font-size": "12px", "color": "#6b7280"},
             ),
             self.none_found,
             self.table,
-            pn.Row(self.file_select, self.shift_slider, self.apply_btn, align="end"),
             self.msg,
-            self.figure,
-            self.player,
+            self.file_card,
             sizing_mode="stretch_width",
-            visible=False,
         )
 
     def set_results(self, shifted, colors):
@@ -87,14 +88,14 @@ class ShiftTool(SubDash):
         self.shifted = shifted
         if len(shifted):
             table = shifted.assign(file=shifted["notated_path"].map(lambda p: pathlib.Path(p).name))
-            table = table[["file", "segments", "agreement", "outliers", "knn_agreement",
+            table = table[["file", "segments", "outliers", "knn_agreement",
                            "best_shift", "knn_agreement_after_shift"]]
-            for column in ("agreement", "knn_agreement", "knn_agreement_after_shift"):
+            for column in ("knn_agreement", "knn_agreement_after_shift"):
                 table[column] = table[column].map(lambda v: f"{v:.0%}")
             table["best_shift"] = table["best_shift"].map(lambda v: f"{v:+.2f} s")
             self.table.value = table.rename(columns={
-                "agreement": "sound like their label", "knn_agreement": "kNN agreement",
-                "best_shift": "best shift", "knn_agreement_after_shift": "kNN agreement after it"})
+                "knn_agreement": "labels matching the sound", "best_shift": "best shift",
+                "knn_agreement_after_shift": "matching after the shift"})
         self.table.visible = len(shifted) > 0
         self.none_found.visible = len(shifted) == 0
 
@@ -105,8 +106,8 @@ class ShiftTool(SubDash):
         self.file_select.options = {
             pathlib.Path(f).name + (" (suspicious)" if f in suspicious else ""): f for f in ordered
         }
-        self.msg.object = ""
-        self.layout.visible = True
+        self.msg.visible = False
+        self.file_card.collapsed = not suspicious
         if suspicious:
             self.table.selection = [0]  # (shows the first one at its best shift)
         else:
@@ -132,7 +133,7 @@ class ShiftTool(SubDash):
         if path is None:
             return
         self.shift_slider.value = self._best_shift(path)
-        self.msg.object = ""
+        self.msg.visible = False
         self._draw()
         audio, _ = self._load(path)
         rate = round(self.controler.config.transforms.audio.sampling_rate)
@@ -201,7 +202,10 @@ class ShiftTool(SubDash):
         n_left = self.controler.shift_file_annotations(path, shift)
         self.msg.object = (
             f"Annotations of {pathlib.Path(path).name} shifted by {shift:+.2f} s ({n_left} "
-            "left in the audio). Run the detection again to update the outliers."
+            "left in the audio). Its outliers were removed from the labels to check: run the "
+            "detection again to check this file."
         )
+        self.msg.visible = True
         self.shift_slider.value = 0.0
         self._draw()
+        self.parent.drop_file(path)

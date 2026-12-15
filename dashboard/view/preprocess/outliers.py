@@ -6,6 +6,7 @@ import io
 import logging
 import pathlib
 import threading
+import uuid
 
 import numpy as np
 import pandas as pd
@@ -23,30 +24,9 @@ from .shifts import ShiftTool
 logger = logging.getLogger("canapy")
 
 # columns of the table of the outliers (the last one editable)
-COLUMNS = ["#", "file", "onset (s)", "duration (s)", "label", "sounds like", "shifted file",
-           "correction"]
-
-
-# scrolls the page to the sample of the clicked row (css class "outlier-detail", searched
-# through the shadow roots of the Panel components) once it is rendered, only if it is not
-# entirely in sight, and as little as needed
-SCROLL_TO_DETAIL = """
-setTimeout(() => {
-  const find = (root) => {
-    for (const el of root.querySelectorAll('*')) {
-      if (el.classList && el.classList.contains('outlier-detail')) return el;
-      if (el.shadowRoot) { const found = find(el.shadowRoot); if (found) return found; }
-    }
-    return null;
-  };
-  const detail = find(document);
-  if (!detail) return;
-  const box = detail.getBoundingClientRect();
-  if (box.top < 0 || box.bottom > window.innerHeight) {
-    detail.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-  }
-}, 300);
-"""
+COLUMNS = ["#", "label", "sounds like", "correction"]
+LIST_WIDTH = 340
+MAP, SHIFTS, LABELS = range(3)  # the tabs, in the order of the steps
 
 
 CONTEXT_S = 0.5  # s of audio before and after the segment, in the second player
@@ -66,11 +46,17 @@ def _wav(path, start_s, end_s):
     return base64.b64encode(buffer.getvalue()).decode(), len(audio) / rate
 
 
-def _player(wav, duration, autoplay=False, nonce=0):
+def _player(wav, duration, autoplay=False):
     """HTML of a compact player: a button playing the audio from its start, a progress bar,
     and the time in tenths of a second (hundredths below one second)."""
     digits = 1 if duration >= 1 else 2
     total = f"{duration:.{digits}f}"
+    # (played once, not at each rendering: the browser renders it again when its tab is shown)
+    key = uuid.uuid4().hex
+    play_once = (
+        f"onloadeddata=\"const s=window.canapyPlayed??=new Set();if(!s.has('{key}'))"
+        f"{{s.add('{key}');this.play();}}\""
+    ) if autoplay else ""
     tick = (
         "const a=this,p=a.parentNode,t=p.querySelector('.t'),g=p.querySelector('progress');"
         "const f=()=>{const end=a.ended;"
@@ -79,7 +65,7 @@ def _player(wav, duration, autoplay=False, nonce=0):
         "if(!a.paused&&!end)requestAnimationFrame(f);};f();"
     )
     return (
-        f'<div style="display:flex;align-items:center;gap:8px;font:12px sans-serif" data-n="{nonce}">'
+        f'<div style="display:flex;align-items:center;gap:8px;font:12px sans-serif">'
         '<button title="play from the start" style="width:30px;height:26px;border:1px solid #d1d5db;'
         'border-radius:4px;background:white;cursor:pointer" '
         "onclick=\"const a=this.parentNode.querySelector('audio');a.currentTime=0;a.play();\">"
@@ -87,7 +73,7 @@ def _player(wav, duration, autoplay=False, nonce=0):
         f'<progress max="{duration:.4f}" value="0" style="width:90px;height:8px"></progress>'
         f'<span class="t" style="font-variant-numeric:tabular-nums;color:#374151">'
         f'{0:.{digits}f} / {total} s</span>'
-        f'<audio preload="auto"{" autoplay" if autoplay else ""} onplay="{tick}" '
+        f'<audio preload="auto" {play_once} onplay="{tick}" '
         f'src="data:audio/wav;base64,{wav}"></audio></div>'
     )
 
@@ -106,6 +92,17 @@ def _text_color(color):
     return "#111827" if 0.299 * r + 0.587 * g + 0.114 * b > 0.6 else "white"
 
 
+def _field(name, widget, help_text):
+    """A parameter under its name and a tooltip explaining it."""
+    widget.margin = (0, 10, 5, 10)
+    return pn.Column(
+        pn.Row(pn.pane.HTML(name, margin=(0, 0, 0, 10), styles={"font-size": "13px"}),
+               custom_tooltip(help_text, margin=(0, 6))),
+        widget,
+        align="end",
+    )
+
+
 class OutlierTool(SubDash):
     """Detection of the outliers (button), their 3D map and the table of their samples: a
     click on a row (or on an outlier of the map) shows and plays it, its correction is typed
@@ -115,41 +112,29 @@ class OutlierTool(SubDash):
         super().__init__(parent)
         self.result = None
         self.outliers = None
+        self.suspicious = set()  # (files whose annotations seem shifted)
         self.colors = {}
         self.registry = Registry()  # (the view of each shown outlier, by key)
         self._typical_keys = {}  # label: keys of its typical segments
-        self._plays = 0  # (a new player at each play: autoplayed)
 
         params = outliers_params(self.controler.config)
         self.params = params
         self.neighbors_input = pn.widgets.IntInput(
-            name="Neighbors", value=params["neighbors"], start=2, end=100, width=110
+            value=params["neighbors"], start=2, end=100, width=130
         )
         self.min_other_input = pn.widgets.IntInput(
-            name="Min. other label", value=params["min_other"], start=1, end=100, width=110
+            value=params["min_other"], start=1, end=100, width=130
         )
         self.percentile_input = pn.widgets.FloatInput(
-            name="Percentile", value=params["percentile"], start=50.0, end=100.0, step=0.5, width=110
+            value=params["percentile"], start=50.0, end=100.0, step=0.5, width=130
         )
         self.dimension_input = pn.widgets.RadioButtonGroup(
-            name="UMAP", options={"2D": 2, "3D": 3},
+            options={"2D": 2, "3D": 3},
             value=3 if params["n_components"] >= 3 else 2, button_type="default",
-            button_style="outline", width=110, align="end",
-        )
-        params_tooltip = custom_tooltip(
-            "Each segment is described by the mean and deviation of its MFCC and their\n"
-            "deltas, and its duration, embedded in 2D or 3D by UMAP\n"
-            "(the two give different outliers: a 2D UMAP is not a projection of the 3D one).\n"
-            "A segment is an outlier when:\n"
-            "- none of its 'Neighbors' nearest segments has its label,\n"
-            "- the nearest segment of its label is further than for 'Percentile' %\n"
-            "  of the segments,\n"
-            "- at least 'Min. other label' of its neighbors share another label\n"
-            "  (the label it sounds like).",
-            direction="right",
+            button_style="outline", width=110, height=32,
         )
         self.detect_btn = pn.widgets.Button(
-            name="Detect outliers", button_type="primary", width=160, height=40, align="end"
+            name="Detect outliers", button_type="primary", width=160, height=32, align="end"
         )
         self.detect_btn.on_click(self.run_detection)
         self.status = pn.pane.Markdown("", styles={"font-size": "12px", "color": "#6b7280"})
@@ -163,48 +148,90 @@ class OutlierTool(SubDash):
         self.save_btn.on_click(self.on_click_save)
         self.save_msg = pn.pane.HTML(styles=dict(color="green", background="white"), visible=False)
         self.table = pn.widgets.Tabulator(
-            pd.DataFrame(columns=COLUMNS), show_index=False, selectable=1, height=360,
-            sizing_mode="stretch_width", layout="fit_data_stretch", visible=False,
+            pd.DataFrame(columns=COLUMNS), show_index=False, selectable=1, height=440,
+            width=LIST_WIDTH, layout="fit_data_stretch",
             editors={column: None for column in COLUMNS[:-1]},
-            widths={"correction": 140},
+            widths={"#": 40, "label": 75, "sounds like": 115},
         )
         self.table.style.apply(self._label_style, subset=["label", "sounds like"])
         self.table.param.watch(self._on_select, "selection")
         self.table.on_edit(self._on_edit)
         self.table_help = pn.pane.Markdown(
-            "Click a row (or an outlier of the map) to see and hear it; type its new label in "
-            "the *correction* column (empty: unchanged), then save.",
-            styles={"font-size": "12px", "color": "#6b7280"}, visible=False,
+            "Click a row to see and hear the segment. If its label is wrong, click *Relabel* or type the new label in the "
+            "*correction* column, then save.",
+            styles={"font-size": "12px", "color": "#6b7280"},
         )
         self.detail = pn.Column(sizing_mode="stretch_width")  # (the sample of the clicked row)
-        # (its value is incremented at each click on a row: the page scrolls to the sample)
-        self._scroll = pn.widgets.IntInput(value=0, visible=False)
-        self._scroll.jscallback(value=SCROLL_TO_DETAIL)
-
-        self.layout = pn.Column(
-            pn.pane.Markdown("### 1. Detect outliers", margin=(0, 0, 6, 0)),
-            pn.Row(
-                self.neighbors_input,
-                self.min_other_input,
-                self.percentile_input,
-                pn.Column(pn.pane.Markdown("UMAP", margin=(0, 5, 2, 5),
-                                           styles={"font-size": "13px"}),
-                          self.dimension_input),
-                params_tooltip,
-                pn.Spacer(width=10),
-                self.detect_btn,
-                align="end",
-            ),
-            self.status,
+        self.map_section = pn.Column(
+            self._step_header(
+                "Each point is a segment, placed by its sound. A segment among points of another "
+                "label is an outlier (diamond). The next two steps come from this map: "
+                "**2.** a file full of outliers is probably shifted in time, "
+                "**3.** the outliers left probably have a wrong label.",
+                "Next: shifted files \u2192", SHIFTS),
             self.plot_area,
-            pn.pane.Markdown("### 2. Correct outliers", margin=(10, 0, 6, 0)),
-            self.table_help,
-            self.table,
-            self.detail,
-            self._scroll,
-            pn.Row(self.save_btn, self.save_msg, sizing_mode="stretch_width"),
+            sizing_mode="stretch_width",
+        )
+        self.shift_section = pn.Column(
+            self._step_header(
+                "From the map: files where most segments sit among another label. Their annotations "
+                "are probably shifted in time, not mislabeled, so realign them before correcting "
+                "labels.",
+                "Next: labels to check \u2192", LABELS),
             self.shift_tool.layout,
             sizing_mode="stretch_width",
+        )
+        self.correct_section = pn.Column(
+            self._step_header(
+                "From the map: the outliers (diamonds), next to a typical segment of the label "
+                "around them.",
+                "\u2190 Back to the map", MAP),
+            self.table_help,
+            pn.Row(
+                pn.Column(self.table, self.save_btn, self.save_msg, width=LIST_WIDTH + 20),
+                self.detail,
+                sizing_mode="stretch_width",
+            ),
+            sizing_mode="stretch_width",
+        )
+        # (dynamic: the map is drawn at its size once its tab is shown)
+        self.tabs = pn.Tabs(dynamic=True, sizing_mode="stretch_width", visible=False)
+        self.layout = pn.Column(
+            pn.pane.Markdown(
+                "Finds the segments that sound like another label than their own, and the files "
+                "whose annotations are shifted in time. Nothing is changed until you apply a "
+                "shift or save corrections.",
+                styles={"font-size": "13px", "color": "#374151"},
+            ),
+            pn.Row(
+                _field("Neighbors", self.neighbors_input,
+                       "How many of the closest segments on the map each segment is compared to."),
+                _field("Min. other label", self.min_other_input,
+                       "How many of these neighbors must share the same other label for the "
+                       "segment to be suspected. Higher: fewer but surer outliers."),
+                _field("Percentile", self.percentile_input,
+                       "How far a segment must be from the others of its label. 99: only the 1 % "
+                       "furthest segments can be outliers. Lower it to list more of them."),
+                _field("UMAP", self.dimension_input,
+                       "The UMAP is a map where segments that sound alike are close together. 2D "
+                       "is easier to read. The two maps can give slightly different outliers."),
+                pn.Spacer(width=10),
+                self.detect_btn,
+            ),
+            self.status,
+            self.tabs,
+            sizing_mode="stretch_width",
+        )
+
+    def _step_header(self, text, button, target):
+        """What a step takes from the map, and a button to another step."""
+        go_to = pn.widgets.Button(name=button, button_type="primary", button_style="outline",
+                                  width=190, align="center")
+        go_to.on_click(lambda event: setattr(self.tabs, "active", target))
+        return pn.Row(
+            pn.pane.Markdown(text, styles={"font-size": "13px", "color": "#374151"},
+                             sizing_mode="stretch_width"),
+            go_to, sizing_mode="stretch_width",
         )
 
     def run_detection(self, event):
@@ -244,11 +271,12 @@ class OutlierTool(SubDash):
     def _show_results(self, result, shifted):
         self.result = result
         outliers = result[result["outlier"]]
-        per_file = (result["sounds_like"] == result["label"]).groupby(result["notated_path"]).mean()
+        other = int((result["sounds_like"] != result["label"]).sum())
         self.status.object = (
-            f"**{len(outliers)} outliers** among {len(result)} segments"
-            + f". Segments sounding like their label: {per_file.mean():.0%} per file on average"
-            + (f", less than {self.params['min_file_agreement']:.0%} in {len(shifted)} files." if len(shifted) else ".")
+            f"{len(result)} segments, {other} closer to another label than to their own. "
+            f"**The {len(outliers)} clearest are listed as outliers** "
+            "(lower *Percentile* to list more). "
+            f"Files with shifted annotations: **{len(shifted)}**."
         )
 
         self._update_plot()
@@ -256,25 +284,22 @@ class OutlierTool(SubDash):
 
         # the outliers, those of the suspicious files last
         suspicious = set(shifted["notated_path"]) if len(shifted) else set()
+        self.suspicious = suspicious
         order = sorted(range(len(outliers)), key=lambda i: (
             outliers["notated_path"].iloc[i] in suspicious, outliers["label"].iloc[i],
             outliers["notated_path"].iloc[i], outliers["onset_s"].iloc[i]))
         self.outliers = outliers.iloc[order].reset_index(drop=True)
         self.registry.clean()
         self._typical_keys = {}
-        self.detail.objects = []
+        self._clear_detail()
         self.save_btn.disabled = True
         self.save_btn.name = "Save corrections"
 
         o = self.outliers
         table = pd.DataFrame({
             "#": range(1, len(o) + 1),
-            "file": o["notated_path"].map(lambda p: pathlib.Path(p).name),
-            "onset (s)": o["onset_s"].round(2),
-            "duration (s)": (o["offset_s"] - o["onset_s"]).round(2),
             "label": o["label"],
             "sounds like": o["sounds_like"],
-            "shifted file": o["notated_path"].map(lambda p: "yes" if p in suspicious else ""),
             "correction": "",
         })
         self.table.editors = {
@@ -284,9 +309,38 @@ class OutlierTool(SubDash):
                            "clearable": True},
         }
         self.table.value = table
-        self.table.visible = self.table_help.visible = len(o) > 0
-        if len(o) == 0:
-            self.detail.objects = [pn.pane.Alert("No outlier found.", alert_type="success")]
+        self._show_tabs()
+        self.tabs.active = MAP
+        self.tabs.visible = True
+
+    def _show_tabs(self):
+        """The tabs, with the number of files and of segments left to check in their titles."""
+        # (Panel keeps the old title of a tab whose content is the same object)
+        self.tabs[:] = [(title, pn.Column(content, sizing_mode="stretch_width")) for title, content in (
+            ("1. UMAP map", self.map_section),
+            (f"2. Shifted files ({len(self.suspicious)})", self.shift_section),
+            (f"3. Labels to check ({len(self.outliers)})", self.correct_section),
+        )]
+
+    def _clear_detail(self):
+        text = "Select a segment in the list." if len(self.outliers) else "No outlier found."
+        self.detail.objects = [pn.pane.Markdown(text, styles={"color": "#6b7280"})]
+
+    def drop_file(self, notated_path):
+        """The outliers of a file are outdated once its annotations are shifted: their rows
+        are removed, the corrections typed for the other files kept."""
+        if self.outliers is None:
+            return
+        keep = (self.outliers["notated_path"].astype(str) != str(notated_path)).to_numpy()
+        self.table.selection = []
+        self.outliers = self.outliers[keep].reset_index(drop=True)
+        self.table.value = self.table.value[keep].reset_index(drop=True)
+        self.registry.clean()
+        self._typical_keys = {}
+        self._clear_detail()
+        self._on_edit(None)
+        self.suspicious = self.suspicious - {notated_path}
+        self._show_tabs()
 
     def _label_style(self, column):
         """Each label cell on the color of its label (as in the map)."""
@@ -360,6 +414,7 @@ class OutlierTool(SubDash):
         rows = self.outliers.index[self.outliers["key"] == key]
         if len(rows):
             self.table.selection = [int(rows[0])]
+            self.tabs.active = LABELS
 
     def _badge(self, label, size=14):
         """HTML of a label on the color of its class (as in the map and the table)."""
@@ -437,19 +492,20 @@ class OutlierTool(SubDash):
             proposed = self._proposed(row, outlier.sounds_like)
             proposed.sizing_mode = None
             proposed.width = 480
+            if path in self.suspicious:
+                current.append(pn.pane.Alert(
+                    "The annotations of this file seem shifted: realign it first, this label is "
+                    "probably right.", alert_type="warning"))
             view = pn.FlexBox(
                 current, proposed, flex_wrap="wrap", gap="12px",
                 sizing_mode="stretch_width",
-                css_classes=["outlier-detail"],  # (found by SCROLL_TO_DETAIL)
                 styles={"border": "1px solid #e5e7eb", "border-radius": "8px", "padding": "8px"},
             )
             self.registry[outlier.key] = (view, segment_player, wav)
         view, segment_player, wav = self.registry[outlier.key]
         self.detail.objects = [view]
-        self._scroll.value += 1  # (the page scrolls to it, if it is not in sight)
         # the segment is played at each click on its row (a new player, autoplayed)
-        self._plays += 1
-        segment_player.object = _player(*wav, autoplay=True, nonce=self._plays)
+        segment_player.object = _player(*wav, autoplay=True)
 
     def _proposed(self, row, label):
         """A typical segment of the label the outlier sounds like (the next one at each click
@@ -473,12 +529,11 @@ class OutlierTool(SubDash):
                 f'<span style="color:#6b7280;font-size:12px;margin-left:6px">typical {label} '
                 f'{state["index"] + 1}/{len(keys)}, {segment.offset_s - segment.onset_s:.2f} s long'
                 '</span>')
-            self._plays += 1
             body.objects = [
                 self._thumbnail(sample),
                 pn.pane.HTML(_player(*_wav(str(segment.notated_path), segment.onset_s,
                                            segment.offset_s),
-                                     autoplay=event is not None, nonce=self._plays),
+                                     autoplay=event is not None),
                              margin=(2, 0), align="center"),
             ]
 
@@ -527,7 +582,7 @@ class OutlierTool(SubDash):
         self.table.value = table
         self.registry.clean()
         self._typical_keys = {}
-        self.detail.objects = []
+        self._clear_detail()
         self.save_btn.disabled = True
         self.save_btn.name = "Save corrections"
         self.save_msg.object = f"Saved {len(corrections)} corrections."
