@@ -7,6 +7,7 @@ import sys
 import uuid
 
 import panel as pn
+import soundfile as sf
 from ..controler import Controler
 
 _IMAGES_DIR = pathlib.Path(__file__).parents[1] / "images"
@@ -35,23 +36,38 @@ def custom_tooltip(text, direction="right", width=240, margin=(0, 10), align="ce
     return pn.pane.HTML(html, align=align, margin=margin)
 
 
-def dataset_info_badge(controler):
-    df = controler.corpus.dataset
-    silence_tag = controler.config.transforms.annots.silence_tag
-    total_s = (df["offset_s"] - df["onset_s"]).sum()
+def _fmt_total(total_s):
     hours = int(total_s // 3600)
     minutes = int((total_s % 3600) // 60)
     seconds = total_s % 60
     if hours > 0:
-        dur_str = f"{hours}h {minutes}m {seconds:.0f}s"
-    elif minutes > 0:
-        dur_str = f"{minutes}m {seconds:.0f}s"
-    else:
-        dur_str = f"{seconds:.1f}s"
-    n_samples = len(df[df["label"] != silence_tag])
+        return f"{hours}h {minutes}m {seconds:.0f}s"
+    if minutes > 0:
+        return f"{minutes}m {seconds:.0f}s"
+    return f"{seconds:.1f}s"
+
+
+def _audio_duration(path, last_offset):
+    """Duration of an audio file, or the end of its annotations if it can't be read."""
+    try:
+        return sf.info(str(path)).duration
+    except (OSError, RuntimeError):
+        return last_offset
+
+
+def dataset_info_badge(controler):
+    df = controler.corpus.dataset
+    silence_tag = controler.config.transforms.annots.silence_tag
+    sounds = df[df["label"] != silence_tag]
+    sounds_s = (sounds["offset_s"] - sounds["onset_s"]).sum()
+    # read from the files: the silence annotations are dropped after preprocessing
+    audio_s = sum(_audio_duration(path, end)
+                  for path, end in df.groupby("notated_path")["offset_s"].max().items())
     return pn.pane.HTML(
         f"<span style='font-size:12px;color:#6b7280;'>"
-        f"<b>{n_samples}</b> samples (excl. silence) &nbsp;·&nbsp; <b>{dur_str}</b> total"
+        f"<b>{len(sounds)}</b> samples &nbsp;·&nbsp; "
+        f"<b>{_fmt_total(sounds_s)}</b> without silence &nbsp;·&nbsp; "
+        f"<b>{_fmt_total(audio_s)}</b> of audio in total"
         f"</span>",
         margin=(4, 0, 0, 0),
     )
