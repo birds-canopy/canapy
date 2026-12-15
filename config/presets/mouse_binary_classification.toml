@@ -35,7 +35,6 @@ padding="wrap"
 [transforms.training]
 max_sequences=-1
 test_ratio=0.2
-iterative_fit=false
 
 [transforms.training.balance]
 min_silence_duration=0.2 # seconds
@@ -51,7 +50,6 @@ iss=0.009443306048406392
 isd=0.01925302750314958
 isd2=0.025266367682940397
 ridge=4.9998504639469424e-05
-backend="multiprocessing"
 workers=-1
 
 [model.nsyn]
@@ -62,7 +60,6 @@ iss=0.009443306048406392
 isd=0.01925302750314958
 isd2=0.025266367682940397
 ridge=4.9998504639469424e-05
-backend="multiprocessing"
 workers=-1
 
 [correction]

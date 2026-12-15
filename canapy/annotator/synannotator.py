@@ -6,7 +6,7 @@ import numpy as np
 
 from .base import Annotator
 from .commons.boundary_refinement import tune_refinement
-from .commons.esn import init_esn_model, predict_with_esn, fit_esn_seq_by_seq
+from .commons.esn import init_esn_model, predict_with_esn
 from .commons.mfccs import load_mfccs_and_repeat_labels
 from .commons.postprocess import predictions_to_corpus, extract_vocab
 from ..transforms.synesn import SynESNTransform
@@ -156,12 +156,9 @@ class SynAnnotator(Annotator):
                 corpus, purpose="training"
             )
 
-            iterative_fit = getattr(self.config.transforms.training, "iterative_fit", False)
-            if iterative_fit and isinstance(train_mfcc, list):
-                logger.info("SynAnnotator: using iterative (seq-by-seq) fit.")
-                fit_esn_seq_by_seq(self.rpy_model, train_mfcc, train_labels)
-            else:
-                self.rpy_model.fit(train_mfcc, train_labels)
+            self.rpy_model.fit_optimized(
+                train_mfcc, train_labels, workers=self.config.model.syn.get("workers", -1)
+            )
 
             self._trained = True
 

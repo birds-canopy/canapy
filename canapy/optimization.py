@@ -22,7 +22,7 @@ from hyperopt import STATUS_OK, STATUS_FAIL
 from reservoirpy.hyper import research, parallel_research
 
 from canapy.corpus import Corpus
-from canapy.annotator.commons.esn import init_esn_model, fit_esn_seq_by_seq
+from canapy.annotator.commons.esn import init_esn_model
 from canapy.timings import seconds_to_frames, seconds_to_audio
 
 logger = logging.getLogger("canapy")
@@ -368,7 +368,6 @@ def objective(dataset, config, **kwargs):
             model_config,
             input_dim,
             audio_features,
-            workers=1 if sequential_esn else None,
             dtype=np.float64,
             **kwargs
         )
@@ -385,10 +384,8 @@ def objective(dataset, config, **kwargs):
         else:
             X_fit, Y_fit = X_train, Y_train
 
-        if isinstance(X_fit, list):
-            fit_esn_seq_by_seq(model, X_fit, Y_fit)
-        else:
-            model.fit(X_fit, Y_fit)
+        workers = 1 if sequential_esn else model_config.get("workers", -1)
+        model.fit_optimized(X_fit, Y_fit, workers=workers)
 
         # Validate sequence by sequence
         n_val = X_val.shape[0]
@@ -673,12 +670,12 @@ def _subprocess_target(queue, corpus, config, n_iter, max_percentage, parallel, 
         pass
 
     # Cap BLAS/OpenMP threads per worker to prevent oversubscription.
+    # In sequential mode the workers of the ESN fit inherit these variables:
+    # left unset, joblib shares the cores between them.
     if parallel and n_jobs > 1:
         threads_per_worker = max(1, (os.cpu_count() or 1) // n_jobs)
-    else:
-        threads_per_worker = os.cpu_count() or 1
-    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
-        os.environ[var] = str(threads_per_worker)
+        for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            os.environ[var] = str(threads_per_worker)
 
     try:
         result = optimize_hyperparameters(

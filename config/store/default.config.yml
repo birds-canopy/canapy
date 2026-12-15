@@ -14,7 +14,6 @@ misc:
   seed: 42
 model:
   nsyn:
-    backend: multiprocessing
     isd: 0.02
     isd2: 0.002
     iss: 0.0005
@@ -24,7 +23,6 @@ model:
     units: 1000
     workers: -1
   syn:
-    backend: multiprocessing
     isd: 0.02
     isd2: 0.002
     iss: 0.0005
@@ -76,7 +74,6 @@ transforms:
       data_augmentation:
         noise_std: 0.01
       min_silence_duration: 0.2
-    iterative_fit: false
     max_sequences: -1
     test_ratio: 0.2
 
@@ -137,11 +134,6 @@ schema:
           type: object
           description: Non-syntactic ESN model parameters.
           properties:
-            backend:
-              type: str
-              description: Distributed computation backend (from joblib).
-              default: multiprocessing
-              enum: ["multiprocessing", "threading", "sequence", "loky"]
             isd:
               type: float
               description: MFCC first derivates scaling.
@@ -190,11 +182,6 @@ schema:
           type: object
           description: Syntactic ESN model parameters.
           properties:
-            backend:
-              type: str
-              description: Distributed computation backend (from joblib).
-              default: multiprocessing
-              enum: ["multiprocessing", "threading", "sequence", "loky"]
             isd: 
               type: float
               description: MFCC first derivates scaling.
@@ -456,15 +443,6 @@ schema:
                 be discarded in the non-syntactic training set. [META] units=seconds
               default: 0.2
               minimum: 0.0
-        iterative_fit:
-          type: bool
-          description: |
-            When true, fit the ESN reservoir one sequence at a time
-            (seq-by-seq), keeping only one state matrix in RAM at once.
-            Mathematically equivalent to the standard fit but uses constant
-            peak RAM instead of O(n_total_frames × n_units). Slightly slower
-            due to the sequential loop. Recommended for large datasets.
-          default: false
         max_sequences:
           type: int
           description: |

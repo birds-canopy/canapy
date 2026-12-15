@@ -217,14 +217,6 @@ PARAM_HELP = {
         "excluded from training metrics. Must match the tag used in your annotation files "
         "if you already have silence labels."
     ),
-    "iterative_fit": (
-        "Normal fit: standard mode — accumulates all reservoir state matrices in RAM "
-        "before solving Ridge. Slightly faster but RAM usage grows with dataset size "
-        "(O(n_frames × n_units)). "
-        "Iterative fit: processes one sequence at a time, keeping only one state matrix "
-        "in RAM at once. Mathematically equivalent result, constant peak RAM. "
-        "Recommended for large datasets."
-    ),
     "n_mfcc": "Number of MFCC coefficients extracted per frame. Changing this requires recomputing spectrograms.",
     "lifter": "MFCC liftering coefficient. Applies a sinusoidal lift to de-emphasise low-order coefficients. 0 = no liftering.",
     "audio_features": "Feature types extracted from audio. mfcc = raw coefficients, delta = 1st derivative, delta2 = 2nd derivative. Changing this requires recomputing spectrograms.",
@@ -256,8 +248,7 @@ PARAM_HELP = {
         "Changing this resets model training."
     ),
     "units": "Number of neurons in the ESN reservoir. Larger reservoirs capture more complex temporal patterns but use more RAM and are slower to train.",
-    "workers": "Number of parallel workers for ESN training and inference. -1 = all available CPUs.",
-    "backend": "Joblib parallelisation backend. multiprocessing = separate processes (safe, high overhead); threading = shared memory (faster but GIL-limited); loky = robust multiprocessing.",
+    "workers": "Number of recordings processed at the same time during training. -1 = all available CPUs. Lower it if training runs out of memory.",
     "seed": "Global random seed for reproducibility. Affects reservoir initialisation and train/test split.",
     "min_segment_proportion_agreement": (
         "Minimum fraction of time during which all annotators must agree on the same label "
@@ -512,12 +503,6 @@ class SettingsDashboard(SubDash):
             value=int(cfg.model.syn.data.get("units", 1000)),
             start=100, step=100, sizing_mode="stretch_width",
         )
-        _BACKEND_OPTS = ["multiprocessing", "threading", "loky", "sequence"]
-        self.backend_input = pn.widgets.Select(
-            options=_BACKEND_OPTS,
-            value=cfg.model.syn.data.get("backend", "multiprocessing"),
-            sizing_mode="stretch_width",
-        )
         self.workers_input = pn.widgets.IntInput(
             value=int(cfg.model.syn.data.get("workers", -1)),
             start=-1, step=1, sizing_mode="stretch_width",
@@ -646,18 +631,6 @@ class SettingsDashboard(SubDash):
             "", styles={"font-size": "12px", "color": "#166534"}, visible=False
         )
 
-        _iterative_fit_val = bool(
-            cfg.data.get("transforms", {}).get("training", {}).get("iterative_fit", False)
-        )
-        self.fit_mode_input = pn.widgets.Select(
-            options={
-                "Normal fit (fast, high RAM on large datasets)": False,
-                "Iterative fit (memory-efficient, slightly slower)": True,
-            },
-            value=_iterative_fit_val,
-            sizing_mode="stretch_width",
-        )
-
         self.advanced_audio_block = pn.Column(
             _make_param_row("hop_length (s)", self.hop_length_input, "hop_length"),
             _make_param_row("n_fft (samples)", self.n_fft_input, "n_fft"),
@@ -717,11 +690,9 @@ class SettingsDashboard(SubDash):
             _make_param_row("Input scaling delta (isd)", self.isd_input, "isd"),
             _make_param_row("Input scaling delta2 (isd2)", self.isd2_input, "isd2"),
             _make_param_row("Ridge coefficient", self.ridge_input, "ridge"),
-            _make_param_row("Fit mode", self.fit_mode_input, "iterative_fit"),
             pn.pane.HTML("<div class='settings-subsection-header'>Model architecture</div>"),
             _make_param_row("N units", self.units_input, "units"),
             _make_param_row("Workers (-1 = all)", self.workers_input, "workers"),
-            _make_param_row("Backend", self.backend_input, "backend"),
             pn.pane.HTML("<div class='settings-subsection-header'>Misc & Correction</div>"),
             _make_param_row("Random seed", self.seed_input, "seed"),
             _make_param_row("Min agreement (correction)", self.min_agreement_input, "min_segment_proportion_agreement"),
@@ -980,6 +951,7 @@ class SettingsDashboard(SubDash):
         data = self.controler.config.data
         merged = copy.deepcopy(data)
         _deep_update(merged, copy.deepcopy(loaded))
+        merged["transforms"]["training"].pop("iterative_fit", None)  # no longer used
         audio = merged["transforms"]["audio"]
 
         warning = ""
@@ -1118,9 +1090,6 @@ class SettingsDashboard(SubDash):
         # Model architecture
         self.units_input.value = int(syn.get("units", 1000))
         self.workers_input.value = int(syn.get("workers", -1))
-        _bk = syn.get("backend", "multiprocessing")
-        if _bk in self.backend_input.options:
-            self.backend_input.value = _bk
 
         # Annotation params
         annots = cfg.transforms.annots.data
@@ -1158,7 +1127,6 @@ class SettingsDashboard(SubDash):
         self.min_silence_dur_input.value = float(balance.get("min_silence_duration", 0.2))
         aug = balance.get("data_augmentation", {})
         self.noise_std_input.value = float(aug.get("noise_std", 0.01))
-        self.fit_mode_input.value = bool(training.get("iterative_fit", False))
 
         # Misc & Correction
         self.seed_input.value = int(cfg.data.get("misc", {}).get("seed", 42))
@@ -1231,7 +1199,6 @@ class SettingsDashboard(SubDash):
             model_data["ridge"] = self.ridge_input.value
             model_data["units"] = self.units_input.value
             model_data["workers"] = self.workers_input.value
-            model_data["backend"] = self.backend_input.value
 
         # --- Annotation params ---
         annots_data = cfg.data["transforms"]["annots"]
@@ -1265,7 +1232,6 @@ class SettingsDashboard(SubDash):
         _old_min_sil_dur = _old_balance.get("min_silence_duration")
         _old_noise_std = _old_balance.get("data_augmentation", {}).get("noise_std")
 
-        training_data["iterative_fit"] = self.fit_mode_input.value
         # split_train_test raises on a ratio outside (0, 1)
         training_data["test_ratio"] = min(max(float(self.test_ratio_input.value), 0.01), 0.99)
         training_data["max_sequences"] = self.max_sequences_input.value
@@ -1326,6 +1292,8 @@ class SettingsDashboard(SubDash):
             raise ValueError("win_length must be strictly positive.")
         if self.hop_length_input.value <= 0:
             raise ValueError("hop_length must be strictly positive.")
+        if self.workers_input.value == 0:
+            raise ValueError("Workers must be -1 (all CPUs) or at least 1.")
         sr = self.controler.config.data["transforms"]["audio"].get("sampling_rate", 44100)
         win_samples = int(self.win_length_input.value * int(sr))
         if self.n_fft_input.value < win_samples:

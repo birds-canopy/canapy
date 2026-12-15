@@ -60,7 +60,6 @@ iss=0.0005
 isd=0.02
 isd2=0.002
 ridge=1e-8
-backend="threading"
 workers=1
 [model.nsyn]
 units=50
@@ -70,7 +69,6 @@ iss=0.0005
 isd=0.02
 isd2=0.002
 ridge=1e-8
-backend="threading"
 workers=1
 [correction]
 min_segment_proportion_agreement=0.66

@@ -23,7 +23,6 @@ def _esn_model_config(n_units=50):
         isd=0.02,
         isd2=0.002,
         ridge=1e-8,
-        backend="threading",
         workers=1,
     )
 

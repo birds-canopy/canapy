@@ -126,7 +126,6 @@ iss = 0.0005
 isd = 0.02
 isd2 = 0.002
 ridge = 1e-8
-backend = "multiprocessing"
 workers = 1
 
 [model.nsyn]
@@ -137,7 +136,6 @@ iss = 0.0005
 isd = 0.02
 isd2 = 0.002
 ridge = 1e-8
-backend = "multiprocessing"
 workers = 1
 
 [correction]
