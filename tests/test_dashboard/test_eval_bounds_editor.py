@@ -99,11 +99,11 @@ def test_validating_redraws_the_card(card):
     row, controler = card
     for name in ("render_segment", "_segment_tick_reference"):
         setattr(controler, name, types.MethodType(getattr(Controler, name), controler))
-    before = row.img.object
+    before = row.media.img.object
 
     row._commit_bounds(row.idx, (1.42, 1.91))
 
-    assert row.img.object is not before
+    assert row.media.img.object is not before
 
 
 def test_both_audio_players_follow_the_new_bounds(card):
@@ -112,7 +112,7 @@ def test_both_audio_players_follow_the_new_bounds(card):
     row, controler = card
     for name in ("render_segment", "_segment_tick_reference"):
         setattr(controler, name, types.MethodType(getattr(Controler, name), controler))
-    players = [p for p in row.audio_col if isinstance(p, pn.pane.Audio)]
+    players = [p for p in row.media.players if isinstance(p, pn.pane.Audio)]
     before = [p.object for p in players]
 
     row._commit_bounds(row.idx, (1.42, 1.91))

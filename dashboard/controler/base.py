@@ -908,13 +908,21 @@ class Controler:
 
         self._metrics_store["misclass"] = misclassified
 
-    def load_repertoire(self, selected_samples):
+    def load_repertoire(self, selected_samples, with_neighbours=False):
+        """The thumbnails of samples; ``with_neighbours`` for the wide ones, showing the
+        annotations around each."""
         if selected_samples.empty:
             return []
         cache_key = (
             selected_samples["label"].iloc[0],
             tuple(selected_samples.index.tolist()),
         )
+        around = [None] * len(selected_samples)
+        if with_neighbours:
+            around = [self.annotations_around(s.notated_path, s.onset_s, s.offset_s)
+                      for s in selected_samples.itertuples()]
+            # in the key: correcting a neighbour changes the picture
+            cache_key += (tuple(around),)
         if cache_key in self._repertoire_cache:
             logger.info(f"Repertoire cache hit: {cache_key[0]}")
             self._repertoire_cache.move_to_end(cache_key)
@@ -924,8 +932,8 @@ class Controler:
         )
         x_tick_ref_s = self._segment_tick_reference()
         specs = [
-            self.render_segment(s.notated_path, s.onset_s, s.offset_s, x_tick_ref_s)
-            for s in selected_samples.itertuples()
+            self.render_segment(s.notated_path, s.onset_s, s.offset_s, x_tick_ref_s, annotations)
+            for s, annotations in zip(selected_samples.itertuples(), around)
         ]
         self._repertoire_cache[cache_key] = specs
         self._evict_repertoire_cache()
@@ -960,7 +968,19 @@ class Controler:
         durations = non_sil["offset_s"] - non_sil["onset_s"]
         return float(durations[durations > 0].max()) if not durations.empty else 1.0
 
-    def render_segment(self, notated_path, onset_s, offset_s, x_tick_ref_s=None):
+    def annotations_around(self, notated_path, onset_s, offset_s, margin_s=1.0):
+        """``(onset_s, offset_s, label, is_segment)`` of a segment and those near it."""
+        df = self.corpus.dataset
+        near = df[(df["notated_path"] == notated_path)
+                  & (df["label"] != self.config.transforms.annots.silence_tag)
+                  & (df["offset_s"] > onset_s - margin_s)
+                  & (df["onset_s"] < offset_s + margin_s)]
+        rows = [(float(a.onset_s), float(a.offset_s), str(a.label), abs(a.onset_s - onset_s) < 1e-6)
+                for a in near.itertuples()]
+        return tuple(sorted(rows, key=lambda row: row[3]))  # the segment drawn last, on top
+
+    def render_segment(self, notated_path, onset_s, offset_s, x_tick_ref_s=None,
+                       annotations=None):
         """One repertoire thumbnail: the figure, the context audio, the segment.
 
         Also called on its own when an editor moves a segment's bounds, to
@@ -981,6 +1001,7 @@ class Controler:
             show_ticks=True,
             x_tick_ref_s=(self._segment_tick_reference()
                           if x_tick_ref_s is None else x_tick_ref_s),
+            annotations=annotations,
         )
 
     def clear_repertoire_cache(self):

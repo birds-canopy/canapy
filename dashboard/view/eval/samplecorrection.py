@@ -12,6 +12,7 @@ from canapy.correction import make_annot_key
 from .classmerge import RepertoireView
 from ..helpers import SubDash, Registry, SideBar, custom_tooltip
 from ..ordering import anchor_of, anchors_of, restore_page
+from ..sample_media import SampleMedia, SampleStats, class_stats, sample_row
 from ..bounds_editor import MARGIN_MAX_S, MODAL_CSS, BoundsEditor
 
 logger = logging.getLogger("canapy-dashboard")
@@ -129,12 +130,14 @@ class SampleCorrectionDashboard(SubDash):
                     pn.pane.Markdown("Browse samples that have been missclassified by the models and correct their label if it's wrong."),
                     self.sample_container,
                     sizing_mode="stretch_width",
+                    styles={"flex": "2 1 0", "min-width": "0"},
                 ),
                 pn.Spacer(width=20),
                 pn.Column(
                     pn.pane.Markdown("**Audio repertoire**", margin=(0, 0, 6, 0)),
                     self.repertoire_view.layout,
                     sizing_mode="stretch_width",
+                    styles={"flex": "1 1 0", "min-width": "0"},
                 ),
                 sizing_mode="stretch_width",
             ),
@@ -303,6 +306,8 @@ class SampleCorrectorView(SubDash):
         n = len(self.misclassified_segments)
         self._n_pages = max(1, -(-n // self.PAGE_SIZE))
         self._container = pn.Column(sizing_mode="stretch_width")
+        # the whole class, not only its misclassified samples
+        self.class_stats = class_stats(self.controler.corpus.dataset.query("label==@label"))
 
         # a correction rebuilt the corpus: reopen on the sample that was on
         # screen rather than on page 1 (see dashboard/view/ordering.py)
@@ -367,7 +372,7 @@ class SampleCorrectorView(SubDash):
         batch = self.misclassified_segments.iloc[start:start + self.PAGE_SIZE]
         if batch.empty:
             return
-        segments = self.controler.load_repertoire(batch)
+        segments = self.controler.load_repertoire(batch, with_neighbours=True)
         rows = []
         for i, (segment, (idx, annots)) in enumerate(zip(segments, batch.iterrows())):
             display_num = start + i + 1
@@ -377,7 +382,7 @@ class SampleCorrectorView(SubDash):
             key = make_annot_key(annots.notated_path, annots.onset_s)
             if self.registry.get(key) is None:
                 self.registry[key] = SingleSampleCorrectorView(
-                    annots, segment, self.parent, display_num
+                    annots, segment, self.parent, display_num, self.class_stats
                 )
             rows.append(self.registry[key].layout)
         self._container.objects = rows
@@ -400,7 +405,7 @@ class SampleCorrectorView(SubDash):
 
 
 class SingleSampleCorrectorView(SubDash):
-    def __init__(self, repertoire_entry, spec, parent, display_num):
+    def __init__(self, repertoire_entry, spec, parent, display_num, reference=None):
         super().__init__(parent)
 
         self.label = repertoire_entry.label
@@ -426,26 +431,9 @@ class SingleSampleCorrectorView(SubDash):
             align='center'
         )
 
-        self.img = pn.pane.Matplotlib(
-            spec[0],
-            format="png",
-            dpi=200,
-            tight=True,
-            height=80,
-            sizing_mode="stretch_width",
-            min_width=100,
-            max_width=200,
-        )
-
-        self.audio_col = pn.Column(
-            pn.pane.Audio(spec[1], sample_rate=sampling_rate, height=30, sizing_mode="stretch_width"),
-            pn.Spacer(height=5),
-            pn.pane.Audio(spec[2], sample_rate=sampling_rate, height=30, sizing_mode="stretch_width"),
-            sizing_mode="stretch_width",
-            min_width=220,
-            max_width=340,
-            styles={"overflow": "hidden"},
-        )
+        self.media = SampleMedia(spec, sampling_rate)
+        self.stats = SampleStats(repertoire_entry.offset_s - repertoire_entry.onset_s, spec[2],
+                                 sampling_rate, reference)
 
         models_preds = ", ".join([f"{idx}: {p}" for idx, p in self.predictions.items()])
         notated_file = pathlib.Path(self.repertoire_entry.notated_path).stem
@@ -485,28 +473,11 @@ class SingleSampleCorrectorView(SubDash):
             self.text_input,
             self.edit_btn,
             self.bounds_status,
-            width=140,
+            width=150, align="center",
         )
 
-        main_group = pn.Row(
-            self.number_pane,
-            file_tooltip,
-            self.img,
-            pn.Spacer(width=10),
-            self.audio_col,
-            sizing_mode="stretch_width",
-            align="center",
-        )
-
-        self.layout = pn.FlexBox(
-            main_group,
-            input_section,
-            css_classes=['sample-row-card'],
-            sizing_mode="stretch_width",
-            align_items="center",
-            flex_wrap="wrap",
-            gap=10,
-        )
+        self.layout = sample_row(self.number_pane, file_tooltip, self.media, self.stats,
+                                 input_section, css_classes=['sample-row-card'])
 
     def _open_bounds_editor(self, event):
         """Swap the page for the editor; Validate and Cancel bring it back."""
@@ -559,19 +530,19 @@ class SingleSampleCorrectorView(SubDash):
         """
         try:
             spec = self.controler.render_segment(
-                self.repertoire_entry.notated_path, onset, offset
+                self.repertoire_entry.notated_path, onset, offset,
+                annotations=[(n.onset_s, n.offset_s, n.label, False) for n in self._neighbours()]
+                + [(onset, offset, self.label, True)],
             )
         except Exception:
             logger.exception("Could not redraw the corrected segment")
             return
-        self.img.object = spec[0]
-        players = [p for p in self.audio_col if isinstance(p, pn.pane.Audio)]
-        for player, audio in zip(players, (spec[1], spec[2])):
-            player.object = audio
+        self.media.update(spec)
 
     def _commit_bounds(self, key, bounds):
         self.bounds_correction = (float(bounds[0]), float(bounds[1]))
         self._refresh_thumbnail(*self.bounds_correction)
+        self.stats.set_duration(bounds[1] - bounds[0])
         self.bounds_status.object = (
             f"<span style='color:#16a34a;'>bounds "
             f"{bounds[0]:.3f}–{bounds[1]:.3f} s pending</span>"

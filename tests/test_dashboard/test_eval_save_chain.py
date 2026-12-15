@@ -43,7 +43,7 @@ def dashboard(song, config):
     )
     ctl.misclassified_segments = misclass
     for name in ("apply_live_corrections", "upload_corrections",
-                 "_drop_stale_training_resources", "load_repertoire",
+                 "_drop_stale_training_resources", "load_repertoire", "annotations_around",
                  "_segment_tick_reference", "render_segment",
                  "_evict_repertoire_cache"):
         setattr(ctl, name, types.MethodType(getattr(Controler, name), ctl))

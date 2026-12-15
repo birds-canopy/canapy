@@ -3,6 +3,7 @@
 # Copyright: Nathan Trouvain / Axel Arnaud
 """Tests for canapy/plots/base.py."""
 
+import librosa
 import numpy as np
 import pandas as pd
 import pytest
@@ -12,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.figure
 
 from canapy.plots import plot_bokeh_confusion_matrix, plot_bokeh_label_count
-from canapy.plots.base import plot_segment_melspectrogram
+from canapy.plots.base import _mel_rows, plot_segment_melspectrogram
 
 
 # ---------------------------------------------------------------------------
@@ -97,3 +98,13 @@ class TestPlotSegmentMelspectrogram:
         _, full, sample = plot_segment_melspectrogram(wav_path, onset_s=0.2, offset_s=0.5, return_audio=True)
         assert full.dtype == np.int16
         assert sample.dtype == np.int16
+
+
+def test_mel_rows_point_at_the_tone():
+    sr, n_mels = 44100, 128
+    t = np.arange(sr) / sr
+    for freq in (1000, 2000, 4000):
+        spec = librosa.feature.melspectrogram(
+            y=np.sin(2 * np.pi * freq * t), sr=sr, n_mels=n_mels, fmin=500, fmax=8000)
+        row = _mel_rows([freq], n_mels, 500, 8000)[0]
+        assert spec.mean(axis=1).argmax() == pytest.approx(row, abs=1)

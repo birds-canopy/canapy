@@ -115,6 +115,7 @@ class EvalDashboard(SubDash):
                 styles={"font-size": "13px", "color": "#374151"},
                 align="center",
                 margin=(0, 0, 0, 12),
+                sizing_mode="stretch_width",
             ),
             align="center",
             sizing_mode="stretch_width",

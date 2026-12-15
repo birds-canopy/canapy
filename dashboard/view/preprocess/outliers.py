@@ -443,7 +443,7 @@ class OutlierTool(SubDash):
 
     def _thumbnail(self, sample):
         spec = self.controler.load_repertoire(sample)[0]
-        return pn.pane.Matplotlib(spec[0], format="png", tight=True, height=80, width=160,
+        return pn.pane.Matplotlib(spec[0], format="png", tight=True, height=95, width=220,
                                   margin=(0, 10, 0, 0), align="center")
 
     def _on_select(self, event):
@@ -488,7 +488,7 @@ class OutlierTool(SubDash):
             )
             # (side by side, one below the other on a narrow screen)
             current.sizing_mode = None
-            current.width = 520
+            current.width = 550
             proposed = self._proposed(row, outlier.sounds_like)
             proposed.sizing_mode = None
             proposed.width = 480

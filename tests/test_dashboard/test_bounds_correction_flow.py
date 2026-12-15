@@ -197,12 +197,12 @@ def test_validating_redraws_the_card(card):
     controler._segment_tick_reference = types.MethodType(
         Controler._segment_tick_reference, controler
     )
-    before = row.img.object
+    before = row.media.img.object
 
     row._commit_bounds(row.idx, (1.42, 1.91))
 
-    assert row.img.object is not before
-    assert "0.49" in row.duration_pane.object
+    assert row.media.img.object is not before
+    assert "0.49" in row.stats.duration_pane.object
 
 
 def test_a_redraw_that_fails_leaves_the_card_alone(card):
@@ -210,9 +210,9 @@ def test_a_redraw_that_fails_leaves_the_card_alone(card):
     def boom(*a, **k):
         raise OSError("unreadable")
     controler.render_segment = boom
-    before = row.img.object
+    before = row.media.img.object
 
     row._commit_bounds(row.idx, (1.42, 1.91))
 
-    assert row.img.object is before
+    assert row.media.img.object is before
     assert row.bounds_correction == pytest.approx((1.42, 1.91))

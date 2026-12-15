@@ -13,6 +13,9 @@ import librosa
 from ..helpers import SubDash, Registry, SideBar, custom_tooltip, pick_directory, dataset_info_badge
 from ..ordering import anchor_of, anchors_of, locate, page_of, restore_page, ANCHOR_EXACT
 from .distribution import count_figure, distribution_figure
+from ..sample_media import (
+    SampleMedia, SampleStats, class_stats, compute_gated_stats, sample_row,
+)
 from ..bounds_editor import MARGIN_MAX_S, MODAL_CSS, BoundsEditor
 from canapy.correction import make_annot_key
 
@@ -21,16 +24,6 @@ pn.extension("tabulator")
 logger = logging.getLogger("canapy")
 
 MAX_SAMPLE_DISPLAY = 10
-
-# a card needs ~760px; at least half the width each caps the grid at two columns
-SAMPLE_GRID_CSS = """
-:host {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(760px, calc(50% - 8px))), 1fr));
-    column-gap: 16px;
-    align-items: start;
-}
-"""
 
 PREPROCESS_CSS = """
 :host {
@@ -107,18 +100,6 @@ PREPROCESS_CSS = """
     border-color: #3b82f6;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
-.stat-box {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 4px;
-    padding: 8px 10px;
-    font-size: 11px;
-    color: #1e3a8a;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 100px;
-}
 .stats-container {
     background-color: white;
     border: 1px solid #e5e7eb;
@@ -155,46 +136,6 @@ let tries = 0;
     else if (tries++ < 50) setTimeout(attempt, 100);
 })();
 """
-
-def compute_gated_stats(y, sr, threshold_ratio=0.2):
-    """
-    Quick per-sample computation (mean) for individual display
-    """
-    if len(y) == 0:
-        return 0, 0
-    N_FFT = 2048
-    HOP_LEN = 512
-    S = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=HOP_LEN))
-    rms = librosa.feature.rms(S=S)[0]
-    rms_max = np.max(rms) if len(rms) > 0 else 0
-    if rms_max == 0:
-        return 0, 0
-    threshold = rms_max * threshold_ratio
-    mask = rms > threshold
-    if np.sum(mask) < 3:
-        return 0, 0
-    cent_frames = librosa.feature.spectral_centroid(S=S, sr=sr, n_fft=N_FFT, hop_length=HOP_LEN)[0]
-    
-    avg_cent = np.mean(cent_frames[mask])
-    
-    freqs = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)
-    dom_freq_idx = np.argmax(S, axis=0)
-    dom_freq_hz = freqs[dom_freq_idx]
-    dt = HOP_LEN / sr
-    delta_freq = np.diff(dom_freq_hz)
-    instant_slopes = delta_freq / dt
-    valid_slope_mask = mask[:-1] & mask[1:]
-    if np.sum(valid_slope_mask) < 2:
-        return int(avg_cent), 0
-    valid_slopes = instant_slopes[valid_slope_mask]
-    lower_bound = np.percentile(valid_slopes, 10)
-    upper_bound = np.percentile(valid_slopes, 90)
-    cleaned_slopes = valid_slopes[(valid_slopes >= lower_bound) & (valid_slopes <= upper_bound)]
-    if len(cleaned_slopes) == 0:
-        cleaned_slopes = valid_slopes
-        
-    avg_slope = np.mean(cleaned_slopes)
-    return int(avg_cent), int(avg_slope)
 
 class PreprocessDashboard(SubDash):
     def __init__(self, parent):
@@ -421,6 +362,7 @@ class PreprocessDashboard(SubDash):
                 styles={"font-size": "13px", "color": "#374151"},
                 align="center",
                 margin=(0, 0, 0, 12),
+                sizing_mode="stretch_width",
             ),
             align="center",
             sizing_mode="stretch_width",
@@ -1257,6 +1199,8 @@ class CorrectionTool(SubDash):
                 self.stats_progress.value = 100
                 self.stats_status.object = f"Done — {total} classes computed."
                 self.update_boxplot_view()
+                for view in self.registry["sample"].values():
+                    view.refresh_class_stats()
                 self.stats_progress.visible = False
                 self.stats_status.visible = False
             except Exception as e:
@@ -1518,7 +1462,8 @@ class SampleListView(SubDash):
         self._syncing = False
         n = len(self.sliced_df)
         self._n_pages = max(1, -(-n // self.PAGE_SIZE))
-        self._container = pn.Column(sizing_mode="stretch_width", stylesheets=[SAMPLE_GRID_CSS])
+        self._container = pn.Column(sizing_mode="stretch_width")
+        self.class_stats = class_stats(self.sliced_df)
 
         # a correction rebuilt the corpus: reopen on the sample that was on
         # screen rather than on page 1 (see dashboard/view/ordering.py)
@@ -1575,16 +1520,24 @@ class SampleListView(SubDash):
         batch = self.sliced_df.iloc[start:start + self.PAGE_SIZE]
         if batch.empty:
             return
-        segments = self.controler.load_repertoire(batch)
+        segments = self.controler.load_repertoire(batch, with_neighbours=True)
         rows = []
         for i, (segment, (idx, row)) in enumerate(zip(segments, batch.iterrows())):
             display_num = start + i + 1
             # Stable identifier, robust to dataset re-indexing (see make_annot_key).
             key = make_annot_key(row.notated_path, row.onset_s)
             if self.registry.get(key) is None:
-                self.registry[key] = SingleSampleRow(row, segment, self.parent, key, display_num)
+                self.registry[key] = SingleSampleRow(row, segment, self.parent, key, display_num,
+                                                    self.class_stats)
             rows.append(self.registry[key].layout)
         self._container.objects = rows
+
+    def refresh_class_stats(self):
+        """Compare the samples on screen to the class again, once its stats are computed."""
+        self.class_stats = class_stats(
+            self.controler.corpus.dataset.query("label==@self.label"))
+        for row in self.registry.values():
+            row.stats.compare(self.class_stats)
 
     def _on_page_change_top(self, event):
         if self._syncing:
@@ -1619,7 +1572,7 @@ class SampleListView(SubDash):
         }
 
 class SingleSampleRow(SubDash):
-    def __init__(self, row_data, spec, parent, idx, display_num):
+    def __init__(self, row_data, spec, parent, idx, display_num, reference=None):
         super().__init__(parent)
         self.label = row_data.label
         self.idx = idx
@@ -1635,54 +1588,9 @@ class SingleSampleRow(SubDash):
             width=40, align='center', margin=(0, 10, 0, 0)
         )
 
-        self.img = pn.pane.Matplotlib(
-            spec[0], format="png", tight=True, height=70,
-            sizing_mode="stretch_width", min_width=100, max_width=220,
-            margin=(0, 0), align='center'
-        )
-
-        self.audio_col = pn.Column(
-            pn.pane.Audio(spec[1], sample_rate=sampling_rate, height=30, sizing_mode="stretch_width"),
-            pn.pane.Audio(spec[2], sample_rate=sampling_rate, height=30, sizing_mode="stretch_width"),
-            sizing_mode="stretch_width", min_width=290, max_width=340,
-            align='center', margin=(0, 0, 0, 0),
-            styles={"overflow": "hidden"},
-        )
-
-        duration = row_data.offset_s - row_data.onset_s
-        audio_data = spec[1]
-        
-        cent_str = "-"
-        slope_str = "-"
-        
-        if audio_data is not None and len(audio_data) > 0:
-            try:
-                if not isinstance(audio_data, np.ndarray):
-                    audio_data = np.array(audio_data)
-                    
-                audio_float = audio_data.astype(np.float32)
-                max_val = np.max(np.abs(audio_float))
-                
-                if max_val > 1.0:
-                     audio_float /= 32768.0
-
-                cent_val, slope_val = compute_gated_stats(audio_float, sampling_rate)
-
-                if cent_val > 0:
-                    cent_str = f"{cent_val / 1000:.2f} kHz"
-                    slope_str = f"{slope_val / 1000:.2f} kHz/s"
-                    
-            except Exception as e:
-                cent_str = "Err"; slope_str = "Err"
-                logger.error(f"Error computing sample stats: {e}")
-
-        self.duration_pane = pn.pane.Markdown(f"**Duration:** {duration:.2f}s", margin=(2,0))
-        self.stats_col = pn.Column(
-            self.duration_pane,
-            pn.pane.Markdown(f"**Centroid:** {cent_str}", margin=(2,0)),
-            pn.pane.Markdown(f"**Slope:** {slope_str}", margin=(2,0)),
-            width=120, align='center', margin=(10, 10), css_classes=['stat-box']
-        )
+        self.media = SampleMedia(spec, sampling_rate)
+        self.stats = SampleStats(row_data.offset_s - row_data.onset_s, spec[2], sampling_rate,
+                                 reference)
 
         notated_file = pathlib.Path(row_data.notated_path).stem
         file_tooltip = custom_tooltip(
@@ -1724,12 +1632,8 @@ class SingleSampleRow(SubDash):
             width=150, align='center'
         )
 
-        self._card = pn.Row(
-            self.number_pane, file_tooltip, self.img, self.audio_col,
-            pn.Spacer(width=20), self.stats_col, pn.Spacer(width=10), input_section,
-            sizing_mode="stretch_width",
-            align="center",
-        )
+        self._card = sample_row(self.number_pane, file_tooltip, self.media, self.stats,
+                                input_section)
         self.layout = pn.Column(
             self._card,
             css_classes=['sample-card'],
@@ -1789,20 +1693,19 @@ class SingleSampleRow(SubDash):
         """
         try:
             spec = self.controler.render_segment(
-                self.row_data.notated_path, onset, offset
+                self.row_data.notated_path, onset, offset,
+                annotations=[(n.onset_s, n.offset_s, n.label, False) for n in self._neighbours()]
+                + [(onset, offset, self.label, True)],
             )
         except Exception:
             logger.exception("Could not redraw the corrected segment")
             return
-        self.img.object = spec[0]
-        players = [p for p in self.audio_col if isinstance(p, pn.pane.Audio)]
-        for player, audio in zip(players, (spec[1], spec[2])):
-            player.object = audio
+        self.media.update(spec)
 
     def _commit_bounds(self, key, bounds):
         self.bounds_correction = (float(bounds[0]), float(bounds[1]))
         self._refresh_thumbnail(*self.bounds_correction)
-        self.duration_pane.object = f"**Duration:** {bounds[1] - bounds[0]:.2f}s"
+        self.stats.set_duration(bounds[1] - bounds[0])
         self.bounds_status.object = (
             f"<span style='color:#16a34a;'>bounds "
             f"{bounds[0]:.3f}–{bounds[1]:.3f} s pending</span>"

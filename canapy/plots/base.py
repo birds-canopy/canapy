@@ -8,6 +8,7 @@ import numpy as np
 import librosa as lbr
 import matplotlib.pyplot as plt
 import matplotlib.figure
+import matplotlib.patches
 
 from bokeh.plotting import figure
 from bokeh.models import ColumnDataSource
@@ -16,9 +17,12 @@ from bokeh.models import ColorBar
 from bokeh.models import WheelZoomTool
 from bokeh.palettes import Blues256
 
-from ..timings import seconds_to_audio, audio_to_frames
+from ..timings import seconds_to_audio
 
 _BLUES_WHITE_TO_DARK = tuple(reversed(Blues256))
+
+CONTEXT_S = 0.5  # on each side of a segment shown among its neighbours
+TICK_FONTSIZE = 12  # of the segment thumbnails, shown at about half their size
 
 
 def plot_bokeh_confusion_matrix(cm, classes=None, title=None, scale="linear"):
@@ -121,6 +125,55 @@ def plot_bokeh_label_count(df):
     return p, s
 
 
+def frequency_ticks(fmin, fmax):
+    """Round frequencies (Hz) to mark between fmin and fmax, the same for every plot.
+
+    Octaves (1k, 2k, 4k, 8k), evenly spaced on a mel axis, or round steps when the band
+    holds less than three of them.
+    """
+    octaves = [1000.0 * 2 ** n for n in range(-5, 9)]
+    ticks = [f for f in octaves if fmin <= f <= fmax]
+    if len(ticks) >= 3:
+        return ticks[-4:]
+    span = fmax - fmin
+    steps = [m * 10.0 ** e for e in range(0, 6) for m in (1, 2, 5)]
+    step = next((s for s in steps if span / s <= 4.5), steps[-1])
+    return [float(f) for f in np.arange(np.ceil(fmin / step) * step, fmax + 1e-6, step)]
+
+
+def _frequency_label(freq_hz):
+    return f"{freq_hz / 1000:g}k" if freq_hz >= 1000 else f"{freq_hz:g}"
+
+
+def _mel_rows(freqs, n_mels, fmin, fmax):
+    """Rows of a mel spectrogram at which these frequencies sit."""
+    low, high = lbr.hz_to_mel(fmin), lbr.hz_to_mel(fmax)
+    # n_mels filters, centered between the two ends of the band
+    rows = (lbr.hz_to_mel(np.asarray(freqs)) - low) / (high - low) * (n_mels + 1) - 1
+    return np.clip(rows, -0.5, n_mels - 0.5)
+
+
+def _draw_label_band(ax, annotations, shape, start_s, hop_s):
+    """The labels of the annotations over the spectrogram, the segment's own in blue."""
+    n_mels, n_frames = shape
+    low, height = n_mels * 1.03, n_mels * 0.2
+    for onset_s, offset_s, label, is_segment in annotations:
+        left = max((onset_s - start_s) / hop_s, -0.5)
+        right = min((offset_s - start_s) / hop_s, n_frames - 0.5)
+        if right <= left:
+            continue
+        ax.add_patch(matplotlib.patches.Rectangle(
+            (left, low), right - left, height, clip_on=False, ec="white", lw=1.5,
+            fc="#2563eb" if is_segment else "#e5e7eb"))
+        # a label wider than its box would run over its neighbours
+        if is_segment or right - left > n_frames * 0.014 * (len(str(label)) + 0.5):
+            ax.text((left + right) / 2, low + height / 2, label, ha="center", va="center_baseline",
+                    fontsize=TICK_FONTSIZE - 1, clip_on=False,
+                    color="white" if is_segment else "#374151",
+                    fontweight="bold" if is_segment else "normal",
+                    bbox=dict(fc="#2563eb", ec="none", pad=1) if is_segment else None)
+
+
 def plot_segment_melspectrogram(
     notated_path,
     onset_s,
@@ -134,8 +187,13 @@ def plot_segment_melspectrogram(
     return_audio=False,
     show_ticks=False,
     x_tick_ref_s=None,
+    annotations=None,
 ):
+    """Thumbnail of a segment, in a window of one second or of its own duration.
 
+    With ``annotations``, the ``(onset_s, offset_s, label, is_segment)`` around it: a wider
+    picture, half a second on each side of the segment, under a band of their labels.
+    """
 
     audio_file = pathlib.Path(notated_path)
     if audio_file.suffix == ".npy":
@@ -146,6 +204,8 @@ def plot_segment_melspectrogram(
     max_length = 1 * sampling_rate
     d = offset_s * sampling_rate - onset_s * sampling_rate
     delta = max(0, (max_length - d)) / 2
+    if annotations is not None:
+        delta = CONTEXT_S * sampling_rate
 
     onset_audio = seconds_to_audio(onset_s, sampling_rate)
     offset_audio = seconds_to_audio(offset_s, sampling_rate)
@@ -178,11 +238,12 @@ def plot_segment_melspectrogram(
 
     spec = lbr.power_to_db(spec)
 
-    fig = matplotlib.figure.Figure(figsize=(4, 1.5))
+    fig = matplotlib.figure.Figure(figsize=(4, 1.5) if annotations is None else (9, 1.7))
     ax = fig.subplots()
 
-    sample_onset = audio_to_frames(onset_audio - s_delta, hop_length_samples)
-    sample_offset = spec.shape[1] - audio_to_frames(e_delta - offset_audio, hop_length_samples)
+    # (frame k is centered on k hops)
+    sample_onset = (onset_audio - s_delta) / hop_length_samples
+    sample_offset = (offset_audio - s_delta) / hop_length_samples
 
     ax.imshow(spec, origin="lower", cmap="magma", aspect="auto")
 
@@ -191,87 +252,35 @@ def plot_segment_melspectrogram(
 
     ax.axis("off")
     fig.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.15)
+    fig.patch.set_alpha(0)
+
+    if annotations is not None:
+        _draw_label_band(ax, annotations, spec.shape, s_delta / sampling_rate,
+                         hop_length_samples / sampling_rate)
 
     if show_ticks:
         n_mels, n_frames = spec.shape
+        ax.set_xlim(-0.5, n_frames - 0.5)
+        ax.set_ylim(-0.5, n_mels - 0.5)
 
-        tick_h = n_mels * 0.12
-        tick_fontsize = 7
+        # labels outside the picture, large enough for the smallest thumbnails
+        text = dict(color="#374151", fontsize=TICK_FONTSIZE, clip_on=False)
 
-        mel_freqs = lbr.mel_frequencies(n_mels, fmin=fmin, fmax=fmax)
-
-        for yp in np.linspace(0, n_mels - 1, 3):
-            idx = min(int(round(yp)), n_mels - 1)
-            freq_hz = float(mel_freqs[idx])
-
-            if freq_hz >= 1000:
-                lbl = f"{freq_hz / 1000:.1f}k"
-                if lbl.endswith(".0k"):
-                    lbl = lbl[:-3] + "k"
-            else:
-                lbl = f"{int(round(freq_hz))}"
-
-            ax.plot([0, n_frames * 0.025], [yp, yp], color="white", lw=1.0)
-
-            ax.text(
-                n_frames * 0.025 + n_frames * 0.01,
-                yp,
-                lbl,
-                color="white",
-                fontsize=tick_fontsize,
-                va="center",
-                ha="left",
-                clip_on=False,
-                bbox=dict(boxstyle="round,pad=0.2", fc="black", alpha=0.75, ec="none"),
-            )
+        freqs = frequency_ticks(fmin, fmax)
+        for freq_hz, row in zip(freqs, _mel_rows(freqs, n_mels, fmin, fmax)):
+            ax.axhline(row, color="white", lw=0.8, alpha=0.35)
+            ax.text(-0.5 - n_frames * 0.015, row, _frequency_label(freq_hz),
+                    va="center", ha="right", **text)
 
         t_start = s_delta / sampling_rate
-        margin = max(2, int(n_frames * 0.01))
-
-        ticks = [
-            (0, 0, "left"),
-            (sample_onset, onset_s - t_start, "center"),
-            (sample_offset, offset_s - t_start, "right"),
-        ]
-
-        ticks_vis = []
-        for xp, t_val, align in ticks:
-            xp_vis = np.clip(xp, margin, n_frames - 1 - margin)
-            ticks_vis.append([xp, xp_vis, t_val, align])
-
-        # gestion chevauchement labels
-        min_dx = n_frames * 0.12
-        ticks_vis.sort(key=lambda x: x[1])
-
-        for i in range(1, len(ticks_vis)):
-            prev = ticks_vis[i - 1]
-            curr = ticks_vis[i]
-
-            if curr[1] - prev[1] < min_dx:
-                shift = (min_dx - (curr[1] - prev[1])) / 2
-                prev[1] -= shift
-                curr[1] += shift
-
-        for t in ticks_vis:
-            t[1] = np.clip(t[1], margin, n_frames - 1 - margin)
-
-        for i, (xp_true, xp_vis, t_val, align) in enumerate(ticks_vis):
-            ax.plot([xp_true, xp_true], [0, tick_h], color="white", lw=1.0)
-
-            if i == 0:
-                continue
-
-            ax.text(
-                xp_vis,
-                tick_h + n_mels * 0.04,
-                f"{t_val:.2f}s",
-                color="white",
-                fontsize=tick_fontsize,
-                va="bottom",
-                ha=align,
-                clip_on=False,
-                bbox=dict(boxstyle="round,pad=0.2", fc="black", alpha=0.75, ec="none"),
-            )
+        # half the width of a time label
+        half = n_frames * (0.075 if annotations is None else 0.035)
+        x_onset, x_offset = np.clip([sample_onset, sample_offset], half, n_frames - half)
+        if x_offset - x_onset < 2 * half:
+            middle = np.clip((x_onset + x_offset) / 2, 2 * half, n_frames - 2 * half)
+            x_onset, x_offset = middle - half, middle + half
+        for x, t_val in ((x_onset, onset_s - t_start), (x_offset, offset_s - t_start)):
+            ax.text(x, -0.5 - n_mels * 0.04, f"{t_val:.2f}s", va="top", ha="center", **text)
 
     if return_audio:
         sample_only = y[max(0, onset_audio): min(len(y), offset_audio)]
