@@ -20,6 +20,13 @@ def _fmt_duration(seconds):
         return f"{s // 60}m {s % 60}s"
     return f"{s}s"
 
+MODEL_NAMES = {"syn-esn": "Syn-ESN", "nsyn-esn": "NSyn-ESN"}
+
+MODELS_HELP = (
+    "Models trained on this dataset. The ensemble votes over Syn and NSyn, so "
+    "it only runs when both are trained."
+)
+
 TRAIN_CSS = """
 .train-card {
     background-color: #ffffff;
@@ -241,6 +248,25 @@ class TrainerDashboard(SubDash):
         )
         self.train_btn.on_click(self.on_click_train)
 
+        fittable = self.controler.fittable_models
+        self.models_select = pn.widgets.CheckButtonGroup(
+            options={MODEL_NAMES.get(name, name): name for name in fittable},
+            value=self.controler.models_to_fit(),
+            button_type="primary", button_style="outline",
+        )
+        self.models_select.param.watch(self._on_models_change, "value")
+        self.models_note = pn.pane.HTML("", margin=(6, 0, 0, 10))
+        self.models_row = pn.Row(
+            pn.pane.HTML("<span style='font-size:13px;color:#374151;"
+                         "font-weight:600;'>Models to train</span>",
+                         align="center", margin=(0, 8, 0, 0)),
+            self.models_select,
+            pn.widgets.TooltipIcon(value=MODELS_HELP, align="center"),
+            self.models_note,
+            margin=(0, 0, 12, 0),
+            visible=len(fittable) > 1,
+        )
+
         # Train spinners
         self.syn_train_indicator  = pn.indicators.LoadingSpinner(value=False, width=60, height=60)
         self.nsyn_train_indicator = pn.indicators.LoadingSpinner(value=False, width=60, height=60)
@@ -323,6 +349,7 @@ class TrainerDashboard(SubDash):
             margin=(0, 0, 0, 16),
         )
         self.layout = pn.Column(
+            self.models_row,
             pn.Row(
                 _spinner_col("Syn — train",     self.syn_train_indicator,  self.syn_train_status),
                 _spinner_col("NSyn — train",    self.nsyn_train_indicator, self.nsyn_train_status),
@@ -335,6 +362,38 @@ class TrainerDashboard(SubDash):
             css_classes=["train-card"],
             sizing_mode="stretch_width",
             min_width=400,
+        )
+
+        self._show_choice()
+
+    def stages(self):
+        """Per model: its train and annotate widgets, and the controler calls."""
+        c = self.controler
+        return {
+            "syn-esn": ((self.syn_train_indicator, self.syn_train_status),
+                        (self.syn_annot_indicator, self.syn_annot_status),
+                        c.train_syn, c.annotate_syn),
+            "nsyn-esn": ((self.nsyn_train_indicator, self.nsyn_train_status),
+                         (self.nsyn_annot_indicator, self.nsyn_annot_status),
+                         c.train_nsyn, c.annotate_nsyn),
+        }
+
+    def _on_models_change(self, event):
+        self.controler.fit_models = list(event.new)
+        self._show_choice()
+
+    def _show_choice(self):
+        """Mark the stages the chosen models leave out, before anything runs."""
+        chosen = self.controler.models_to_fit()
+        for name, (train, annot, _, _) in self.stages().items():
+            for _, status in (train, annot):
+                status.object = _idle() if name in chosen else _skipped()
+        self.ens_annot_status.object = (_idle() if self.controler.fits_ensemble()
+                                        else _skipped())
+        self.train_btn.disabled = not chosen
+        self.models_note.object = (
+            "" if chosen else
+            "<span style='color:#d97706;font-size:12px;'>Select at least one model.</span>"
         )
 
     def on_click_stop_search(self, event):
@@ -450,23 +509,18 @@ class TrainerDashboard(SubDash):
             self.controler.next_iter()
 
     def on_click_train(self, event):
+        chosen = self.controler.models_to_fit()
+        if not chosen:
+            return
         self._commit_refit()
         self.train_btn.disabled = True
         self.train_btn.loading = True
+        self.models_select.disabled = True
 
-        _set(self.syn_train_status, "running")
-        self.syn_train_indicator.value = True
-        tic = time.time()
-        self.controler.train_syn()
-        _set(self.syn_train_status, "done", time.time() - tic)
-        self.syn_train_indicator.value = False
-
-        _set(self.nsyn_train_status, "running")
-        self.nsyn_train_indicator.value = True
-        tic = time.time()
-        self.controler.train_nsyn()
-        _set(self.nsyn_train_status, "done", time.time() - tic)
-        self.nsyn_train_indicator.value = False
+        stages = self.stages()
+        for name in chosen:
+            (indicator, status), _, train, _ = stages[name]
+            _run(indicator, status, train)
 
         logger.info("Trained!")
         self.train_btn.loading = False
@@ -480,26 +534,14 @@ class AnnotatorDashboard(SubDash):
     def begin(self):
         td = self.parent.traindash
 
-        _set(td.syn_annot_status, "running")
-        td.syn_annot_indicator.value = True
-        tic = time.time()
-        self.controler.annotate_syn()
-        _set(td.syn_annot_status, "done", time.time() - tic)
-        td.syn_annot_indicator.value = False
+        stages = td.stages()
+        for name in self.controler.models_to_fit():
+            _, (indicator, status), _, annotate = stages[name]
+            _run(indicator, status, annotate)
 
-        _set(td.nsyn_annot_status, "running")
-        td.nsyn_annot_indicator.value = True
-        tic = time.time()
-        self.controler.annotate_nsyn()
-        _set(td.nsyn_annot_status, "done", time.time() - tic)
-        td.nsyn_annot_indicator.value = False
-
-        _set(td.ens_annot_status, "running")
-        td.ens_annot_indicator.value = True
-        tic = time.time()
-        self.controler.annotate_ensemble()
-        _set(td.ens_annot_status, "done", time.time() - tic)
-        td.ens_annot_indicator.value = False
+        if self.controler.fits_ensemble():
+            _run(td.ens_annot_indicator, td.ens_annot_status,
+                 self.controler.annotate_ensemble)
 
         logger.info("Annotated!")
         td.train_btn.name = "Trained !"
@@ -511,6 +553,19 @@ class AnnotatorDashboard(SubDash):
 
 def _idle():
     return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Idle</p>"
+
+
+def _skipped():
+    return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Skipped</p>"
+
+
+def _run(indicator, status, step):
+    _set(status, "running")
+    indicator.value = True
+    tic = time.time()
+    step()
+    _set(status, "done", time.time() - tic)
+    indicator.value = False
 
 
 def _set(obj, status, duration=0.0):

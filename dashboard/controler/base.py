@@ -50,6 +50,9 @@ def _sort_annotators(annotators: List):
     return sorted_annots
 
 
+# the models the Fit page can train; the ensemble votes over both
+FIT_MODELS = ("syn-esn", "nsyn-esn")
+
 VALID_STEPS = {"home", "preprocess", "train", "eval", "export", "annotate", "loaddata", "settings"}
 
 # how many repertoire samples stay in memory. Each holds a matplotlib figure
@@ -132,6 +135,7 @@ class Controler:
     _settings_dirty: bool = attr.field(alias="_settings_dirty", default=False)
     _config_display_name: Optional[str] = attr.field(alias="_config_display_name", default=None)
     opt_parallel: bool = attr.field(default=True)
+    fit_models: List[str] = attr.field(factory=lambda: list(FIT_MODELS))
     opt_max_percentage: float = attr.field(default=1)
     opt_n_jobs: int = attr.field(default=os.cpu_count() or 8)
     opt_max_evals: int = attr.field(default=100)
@@ -772,6 +776,20 @@ class Controler:
                     break
         self.annotate("ensemble", split="train")
         self.annotate("ensemble", split="test")
+
+    @property
+    def fittable_models(self):
+        """The models the Fit page offers, among those this session runs."""
+        return [name for name in FIT_MODELS if name in self.annotators]
+
+    def models_to_fit(self):
+        """The chosen models, in training order."""
+        return [name for name in self.fittable_models if name in self.fit_models]
+
+    def fits_ensemble(self):
+        """The ensemble needs every sub-model it votes over."""
+        return ("ensemble" in self._annotators
+                and set(FIT_MODELS) <= set(self.models_to_fit()))
 
     def compute_classes(self):
         self._classes = extract_vocab(
