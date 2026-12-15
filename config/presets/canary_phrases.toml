@@ -1,0 +1,69 @@
+# Canary, annotated in phrases.
+
+[misc]
+seed=42
+
+[transforms.annots]
+time_precision=0.001 # seconds
+min_label_duration=0.06 # seconds
+lonely_labels=["cri", "TRASH"]
+merge_consecutive_labels=true
+min_silence_gap=0.001 # seconds
+silence_tag="SIL"
+min_silence_duration=0.03 # seconds
+zone_factor=2.0
+head_factor=3.0
+boundary_refinement=true
+
+[transforms.audio]
+audio_features=["mfcc", "delta", "delta2"]
+sampling_rate=44100 # Hz, of the recordings the preset was tuned on
+n_mfcc=13
+hop_length=0.01 # seconds
+win_length=0.02 # seconds
+n_fft=2048 # audio frames
+fmin=500 # Hz
+fmax=8000 # Hz
+lifter=40
+
+[transforms.audio.delta]
+padding="wrap"
+
+[transforms.audio.delta2]
+padding="wrap"
+
+[transforms.training]
+max_sequences=-1
+test_ratio=0.2
+iterative_fit=false
+
+[transforms.training.balance]
+min_silence_duration=0.2 # seconds
+
+[transforms.training.balance.data_augmentation]
+noise_std=0.01
+
+[model.syn]
+units=1000
+sr=1.4232663762597575
+leak=0.18664336819535143
+iss=0.0012784416889193987
+isd=0.019045995147624287
+isd2=0.014694738235766664
+ridge=4.888348418791965e-06
+backend="multiprocessing"
+workers=-1
+
+[model.nsyn]
+units=1000
+sr=1.4232663762597575
+leak=0.18664336819535143
+iss=0.0012784416889193987
+isd=0.019045995147624287
+isd2=0.014694738235766664
+ridge=4.888348418791965e-06
+backend="multiprocessing"
+workers=-1
+
+[correction]
+min_segment_proportion_agreement=0.66

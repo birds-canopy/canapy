@@ -132,6 +132,8 @@ class Controler:
     _came_from_eval_export: bool = attr.field(alias="_came_from_eval_export", default=False)
     _audio_params_dirty: bool = attr.field(alias="_audio_params_dirty", default=False)
     _training_params_dirty: bool = attr.field(alias="_training_params_dirty", default=False)
+    # rate the audio is loaded at, whatever the rate a preset was tuned on
+    files_sampling_rate: Optional[int] = attr.field(default=None)
     _settings_dirty: bool = attr.field(alias="_settings_dirty", default=False)
     _config_display_name: Optional[str] = attr.field(alias="_config_display_name", default=None)
     opt_parallel: bool = attr.field(default=True)

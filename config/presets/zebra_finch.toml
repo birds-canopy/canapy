@@ -1,64 +1,69 @@
-[misc]
-seed = 42
+# Zebra finch, syllables.
 
-[correction]
-min_segment_proportion_agreement = 0.66
+[misc]
+seed=42
 
 [transforms.annots]
-time_precision = 0.001
-min_label_duration = 0.02
-lonely_labels = [ "cri", "TRASH",]
-min_silence_gap = 0.001
-silence_tag = "SIL"
-merge_consecutive_labels = false
+time_precision=0.001 # seconds
+min_label_duration=0.015 # seconds
+lonely_labels=["cri", "TRASH"]
+merge_consecutive_labels=false
+min_silence_gap=0.001 # seconds
+silence_tag="SIL"
+min_silence_duration=0.0025 # seconds
+zone_factor=2.0
+head_factor=3.0
+boundary_refinement=true
 
 [transforms.audio]
-audio_features = [ "mfcc", "delta", "delta2",]
-sampling_rate = 44100
-n_mfcc = 13
-hop_length = 0.005
-win_length = 0.01
-n_fft = 512
-fmin = 500
-fmax = 8000
-lifter = 40
-
-[transforms.training]
-max_sequences = -1
-test_ratio = 0.2
-iterative_fit = false
-
-[model.syn]
-units = 1000
-sr = "0.34096216895216436"
-leak = "0.23711003548207676"
-iss = "0.0005739271403168003"
-isd = "0.003401971882322098"
-isd2 = "0.004939931642166526"
-ridge = "0.001329477896056149"
-backend = "multiprocessing"
-workers = -1
-seed = 741
-
-[model.nsyn]
-units = 1000
-sr = 0.9402495084488627
-leak = 0.3864950912977031
-iss = 0.0006859926385786435
-isd = 0.0007886996954944534
-isd2 = 0.007152535314351129
-ridge = 8.14447618173617e-6
-backend = "multiprocessing"
-workers = -1
+audio_features=["mfcc", "delta", "delta2"]
+sampling_rate=32000 # Hz, of the recordings the preset was tuned on
+n_mfcc=13
+hop_length=0.0025 # seconds
+win_length=0.005 # seconds
+n_fft=512 # audio frames
+fmin=500 # Hz
+fmax=10000 # Hz
+lifter=40
 
 [transforms.audio.delta]
-padding = "wrap"
+padding="wrap"
 
 [transforms.audio.delta2]
-padding = "wrap"
+padding="wrap"
+
+[transforms.training]
+max_sequences=-1
+test_ratio=0.2
+iterative_fit=false
 
 [transforms.training.balance]
-min_silence_duration = 0.2
+min_silence_duration=0.2 # seconds
 
 [transforms.training.balance.data_augmentation]
-noise_std = 0.01
+noise_std=0.01
+
+[model.syn]
+units=1000
+sr=1.0668305100818933
+leak=0.27872757849370666
+iss=0.00010125691674241039
+isd=0.0001753627031760759
+isd2=0.00015015331236994971
+ridge=5.296696270758253e-08
+backend="multiprocessing"
+workers=-1
+
+[model.nsyn]
+units=1000
+sr=1.0668305100818933
+leak=0.27872757849370666
+iss=0.00010125691674241039
+isd=0.0001753627031760759
+isd2=0.00015015331236994971
+ridge=5.296696270758253e-08
+backend="multiprocessing"
+workers=-1
+
+[correction]
+min_segment_proportion_agreement=0.66

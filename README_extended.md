@@ -354,13 +354,14 @@ After modifying parameters, click **Validate** to apply them to the current sess
 ### Presets
 
 The **Presets** section provides ready-made configuration profiles for specific species:
-- **Canary**
+- **Canary phrases**
+- **Canary syllables**
 - **Bengalese finch**
 - **Zebra finch**
 - **Mouse** (binary classification)
 - **Infant marmoset**
 
-Select a preset and click *Load* to apply its parameters to the current session. You can also load your own configuration file via *Load config*. To save your current parameters as a reusable config file, use the *Export Config* button (also available on the **Export** page).
+Select a preset and click *Apply Preset* to apply its parameters to the current session. The sampling rate of your recordings is always kept: if the preset (or the config file) was tuned at another one, Canapy warns you, and tells you if your recordings do not contain all the frequencies it analyses. You can also load your own configuration file via *Load config*. To save your current parameters as a reusable config file, use the *Export Config* button (also available on the **Export** page).
 
 If you have tuned Canapy for a new species, feel free to share your configuration with us so we can add it to the preset library.
 

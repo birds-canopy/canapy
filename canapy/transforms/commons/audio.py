@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import librosa as lbr
 import pandas as pd
+import soundfile as sf
 
 from ...timings import seconds_to_audio
 from ...log import log
@@ -76,6 +77,16 @@ def ls_spec_dir(spec_directory, spec_ext):
         )
 
     return pd.DataFrame(spec_registry)
+
+
+def detect_sampling_rate(audio_directory, audio_ext):
+    """Sampling rate (Hz) of the first readable audio file, None if there is none."""
+    for path in Path(audio_directory).rglob(f"*{audio_ext}"):
+        try:
+            return sf.info(str(path)).samplerate
+        except sf.LibsndfileError:
+            continue
+    return None
 
 
 def load_audio(audio_path, sampling_rate):

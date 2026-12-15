@@ -1,11 +1,13 @@
 # Author: Axel Arnaud
 # Licence: BSD-3-Clause
 # Copyright: Axel Arnaud
+import copy
 import logging
 import math
 from pathlib import Path
 import panel as pn
 from canapy.segmentation.corpus import default_band
+from canapy.transforms.commons.audio import detect_sampling_rate
 from ..helpers import SubDash, SideBar, pick_file, custom_tooltip
 
 
@@ -23,6 +25,34 @@ def _deep_update(base, override):
             _deep_update(base[k], v)
         else:
             base[k] = v
+
+
+def _fitting_n_fft(n_fft, win_length, sampling_rate):
+    """The given n_fft, or the next power of two if it is shorter than the window."""
+    win_samples = max(float(win_length) * int(sampling_rate), 1)
+    return max(int(n_fft or 0), 2 ** math.ceil(math.log2(win_samples)))
+
+
+def _warning_html(warning):
+    if not warning:
+        return ""
+    return f"<div style='font-size:12px;color:#b45309;margin-top:4px;'>⚠️ {warning}</div>"
+
+
+def _sampling_rate_warning(tuned_rate, files_rate, fmax):
+    """What to know when a config was tuned on recordings at another rate, else ""."""
+    if not tuned_rate or int(tuned_rate) == int(files_rate):
+        return ""
+    warning = (
+        f"Tuned on recordings at {int(tuned_rate)} Hz, yours are loaded at "
+        f"{int(files_rate)} Hz. Canapy keeps {int(files_rate)} Hz."
+    )
+    if float(fmax) > int(files_rate) / 2:
+        warning += (
+            f" <b>It analyses sounds up to {int(fmax)} Hz, but your recordings stop at "
+            f"{int(files_rate) // 2} Hz: higher sounds will be missed.</b>"
+        )
+    return warning
 
 
 def _preset_btn_stylesheet(color, selected=False):
@@ -294,7 +324,7 @@ class SettingsDashboard(SubDash):
             sizing_mode="stretch_width",
         )
         self.n_fft_input = pn.widgets.IntInput(
-            value=2 ** math.ceil(math.log2(max(_win * int(_sr), 1))),
+            value=_fitting_n_fft(cfg.transforms.audio.data.get("n_fft"), _win, _sr),
             start=64,
             sizing_mode="stretch_width",
         )
@@ -932,6 +962,56 @@ class SettingsDashboard(SubDash):
         # name = path.stem.replace("_", " ").title()
 
 
+    def _files_sampling_rate(self):
+        """Rate of the loaded recordings, None if there are none yet."""
+        ctl = self.controler
+        if not ctl.is_ready:
+            return None
+        if ctl.files_sampling_rate is None:  # launched from the terminal
+            ctl.files_sampling_rate = detect_sampling_rate(ctl.audio_directory, ctl.audio_ext)
+        return ctl.files_sampling_rate
+
+    def _merge_config(self, loaded):
+        """Merge a preset or a config file into the live config.
+
+        The sampling rate of the recordings is kept; returns a warning if the
+        loaded values were tuned at another one.
+        """
+        data = self.controler.config.data
+        merged = copy.deepcopy(data)
+        _deep_update(merged, copy.deepcopy(loaded))
+        audio = merged["transforms"]["audio"]
+
+        warning = ""
+        files_rate = self._files_sampling_rate()
+        if files_rate:
+            if float(audio["fmin"]) >= files_rate / 2:
+                raise ValueError(
+                    f"it analyses sounds above {int(audio['fmin'])} Hz, but your "
+                    f"recordings stop at {files_rate // 2} Hz."
+                )
+            tuned_rate = loaded.get("transforms", {}).get("audio", {}).get("sampling_rate")
+            warning = _sampling_rate_warning(tuned_rate, files_rate, audio["fmax"])
+            audio["sampling_rate"] = files_rate
+
+        if "band" not in loaded.get("segmentation", {}):
+            merged.get("segmentation", {}).pop("band", None)
+
+        old = copy.deepcopy(data["transforms"])
+        data.update(merged)
+        self._refresh_widgets_from_config()
+        self._apply(None, _silent=True)
+        if data["transforms"]["audio"] != old["audio"]:
+            self.controler._audio_params_dirty = True
+        if data["transforms"]["training"] != old["training"]:
+            self.controler._training_params_dirty = True
+        self.controler._settings_dirty = False
+        return warning
+
+    def _show_applied(self, message, warning):
+        self.status.object = f"{message} {warning}".strip()
+        self.status.alert_type = "warning" if warning else "success"
+
     def _apply_preset(self, _):
         if self._selected_preset_path is None:
             self._preset_status.object = (
@@ -941,17 +1021,14 @@ class SettingsDashboard(SubDash):
         try:
             from config.config import Config as _Config
             preset = _Config.from_file(self._selected_preset_path)
-            _deep_update(self.controler.config.data, preset.data)
+            warning = self._merge_config(preset.data)
             self.controler._config_display_name = self._selected_preset_path.stem
-            self._refresh_widgets_from_config()
-            self._apply(None, _silent=True)
-            self.controler._settings_dirty = False
             name = self._selected_preset_path.stem.replace("_", " ").title()
             self._preset_status.object = (
                 f"<span style='font-size:12px;color:#059669;'>Preset <b>{name}</b> applied.</span>"
+                + _warning_html(warning)
             )
-            self.status.object = f"Preset '{name}' applied successfully."
-            self.status.alert_type = "success"
+            self._show_applied(f"Preset '{name}' applied successfully.", warning)
             logger.info(f"Applied preset: {self._selected_preset_path.stem}")
         except Exception as e:
             self._preset_status.object = (
@@ -993,16 +1070,13 @@ class SettingsDashboard(SubDash):
             # as presets). We deliberately do NOT set controler.config_path here:
             # that would make the file "sticky" and silently override later preset
             # selections or manual edits whenever the corpus is rebuilt.
-            _deep_update(self.controler.config.data, loaded.data)
+            warning = self._merge_config(loaded.data)
             self.controler._config_display_name = path.stem
-            self._refresh_widgets_from_config()
-            self._apply(None, _silent=True)
-            self.controler._settings_dirty = False
             self.config_load_status.object = (
                 "<span style='font-size:12px;color:#059669;'>Config loaded and applied.</span>"
+                + _warning_html(warning)
             )
-            self.status.object = f"Config '{path.name}' applied successfully."
-            self.status.alert_type = "success"
+            self._show_applied(f"Config '{path.name}' applied successfully.", warning)
             logger.info(f"Loaded config: {path}")
         except Exception as e:
             self.config_load_status.object = (
@@ -1021,9 +1095,7 @@ class SettingsDashboard(SubDash):
         win = float(audio["win_length"])
         self.win_length_input.value = win
         self.hop_length_input.value = float(audio.get("hop_length", round(win / 2, 6)))
-        self.n_fft_input.value = int(
-            audio.get("n_fft", 2 ** math.ceil(math.log2(max(win * int(sr), 1))))
-        )
+        self.n_fft_input.value = _fitting_n_fft(audio.get("n_fft"), win, sr)
 
         # Advanced audio
         self.n_mfcc_input.value = int(audio.get("n_mfcc", 13))
@@ -1065,6 +1137,18 @@ class SettingsDashboard(SubDash):
         self.min_short_silence_input.value = float(
             annots.get("min_silence_duration", annots.get("min_label_duration", 0.02)))
         self.min_silence_gap_input.value = float(annots.get("min_silence_gap", 0.001))
+
+        # Syllable segmentation
+        seg = cfg.data.get("segmentation", {})
+        self.group_syllables_input.value = bool(seg.get("group_syllables", False))
+        self.pool_period_input.value = bool(seg.get("pool_period", True))
+        band = seg.get("band") or default_band(cfg.transforms.audio)
+        self.seg_band_min_input.value = int(band[0])
+        self.seg_band_max_input.value = min(int(band[1]), int(sr) // 2)
+        self.seg_min_syllable_input.value = float(seg.get("min_syllable_duration", 0.004))
+        self.seg_hop_input.value = float(seg.get("hop", 0.0005))
+        self.seg_wiener_input.value = str(seg.get("wiener_max", -0.2))
+        self.seg_eta2_input.value = float(seg.get("eta2_min", 0.5))
 
         # Training params
         training = cfg.data.get("transforms", {}).get("training", {})

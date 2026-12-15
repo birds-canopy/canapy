@@ -180,7 +180,7 @@ The **Settings** page lets you configure the parameters used by Canapy:
 
 Click *Validate* to apply changes to the current session.
 
-**Presets** — the Settings page provides pre-configured profiles for specific species (canary, Bengalese finch, zebra finch, mouse, infant marmoset). The canary preset is loaded by default. You can also load your own configuration file via *Load config*. If you have tuned Canapy for a new species, feel free to send us your configuration so we can add it to the preset library.
+**Presets** — the Settings page provides pre-configured profiles for specific species (canary phrases, canary syllables, Bengalese finch, zebra finch, mouse, infant marmoset). The sampling rate of your recordings is always kept; Canapy warns you if the preset was tuned at another one. You can also load your own configuration file via *Load config*. If you have tuned Canapy for a new species, feel free to send us your configuration so we can add it to the preset library.
 
 ---
 

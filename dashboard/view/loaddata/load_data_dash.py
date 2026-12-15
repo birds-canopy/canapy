@@ -8,6 +8,7 @@ from ..helpers import SubDash, SideBar, pick_directory, custom_tooltip
 from ...controler.base import next_versioned_dir
 from canapy.corpus import Corpus
 from canapy.correction import Corrector
+from canapy.transforms.commons.audio import detect_sampling_rate
 from canapy.transforms.commons.training import split_train_test
 
 logger = logging.getLogger("canapy")
@@ -556,6 +557,7 @@ class LoadDataDashboard(SubDash):
                 target_sr = None
             if target_sr:
                 self.controler.config.data["transforms"]["audio"]["sampling_rate"] = target_sr
+            self.controler.files_sampling_rate = target_sr
 
             self.controler.corrector = Corrector(
                 output_dir / "checkpoints",
@@ -611,20 +613,6 @@ class LoadDataDashboard(SubDash):
             self.global_status.object = f"Error: {str(e)}"
             self.global_status.alert_type = "danger"
 
-    def _detect_sr_from_dir(self, directory: Path):
-        """Return the sample rate of the first audio file found in directory, or None."""
-        try:
-            import soundfile as sf
-            ext = self.audio_ext_input.value if hasattr(self, "audio_ext_input") else ".wav"
-            for p in directory.rglob(f"*{ext}"):
-                try:
-                    return sf.info(str(p)).samplerate
-                except Exception:
-                    continue
-        except ImportError:
-            pass
-        return None
-
     def _auto_detect_sr(self):
         """Auto-detect SR from the currently selected audio directory."""
         if self.mode_selector.value == "combined":
@@ -639,7 +627,7 @@ class LoadDataDashboard(SubDash):
         if not p.exists():
             return
 
-        sr = self._detect_sr_from_dir(p)
+        sr = detect_sampling_rate(p, self.audio_ext_input.value)
         if sr:
             self._detected_sr = sr
             self.sr_detected_display.object = (
