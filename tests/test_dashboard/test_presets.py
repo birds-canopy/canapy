@@ -90,7 +90,7 @@ def test_the_rate_of_the_recordings_is_kept(tmp_path, from_terminal):
 
 def test_warns_about_the_missing_high_frequencies(tmp_path):
     settings, ctl = _settings(tmp_path, 32000)
-    _apply(settings, "infant_marmoset")
+    _apply(settings, "marmoset")
     assert "will be missed" in settings.status.object
     assert ctl.config.transforms.audio.fmax == 16000
 

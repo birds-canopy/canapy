@@ -23,10 +23,10 @@ MAX_SAMPLE_DISPLAY = 10
 # CSS Global (similaire à LoadData)
 EVAL_CSS = """
 .selector-bar {
-    background: white;
+    background: var(--c-surface);
     padding: 15px;
     border-radius: 8px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     margin-bottom: 20px;
 }
 """
@@ -82,7 +82,7 @@ class EvalDashboard(SubDash):
             self.sidebar,
             main_content,
             sizing_mode="stretch_both",
-            background="#f8fafc" 
+            background="var(--c-page)" 
         )
     def _toggle_btn_css(self, opened=False):
         angle = "90deg" if opened else "0deg"
@@ -112,7 +112,7 @@ class EvalDashboard(SubDash):
             self.spec_toggle_btn,
             pn.pane.Markdown(
                 "One mel spectrogram per class — sample closest to the median duration of the class.",
-                styles={"font-size": "13px", "color": "#374151"},
+                styles={"font-size": "13px", "color": "var(--c-text-soft)"},
                 align="center",
                 margin=(0, 0, 0, 12),
                 sizing_mode="stretch_width",
@@ -129,7 +129,7 @@ class EvalDashboard(SubDash):
         )
         self.spec_status = pn.pane.Markdown(
             "",
-            styles={"font-size": "12px", "color": "#6b7280"},
+            styles={"font-size": "12px", "color": "var(--c-muted)"},
             visible=False,
         )
         self.spec_grid = pn.FlexBox(
@@ -205,10 +205,10 @@ class EvalDashboard(SubDash):
                                     height=200,
                                 ),
                                 styles={
-                                    "border": "1px solid #e5e7eb",
+                                    "border": "1px solid var(--c-border)",
                                     "border-radius": "6px",
                                     "padding": "8px",
-                                    "background": "#f8fafc",
+                                    "background": "var(--c-inset)",
                                 },
                                 width=420,
                             )
@@ -218,7 +218,7 @@ class EvalDashboard(SubDash):
                         self.spec_grid.append(
                             pn.pane.Markdown(
                                 f"**{cls}**: _error_",
-                                styles={"font-size": "11px", "color": "#dc2626"},
+                                styles={"font-size": "11px", "color": "var(--c-red)"},
                                 width=420,
                             )
                         )

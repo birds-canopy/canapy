@@ -13,6 +13,7 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 from ..helpers import SubDash
+from ..theme import neutral_axes
 
 logger = logging.getLogger("canapy")
 
@@ -57,7 +58,7 @@ class ShiftTool(SubDash):
             name="Apply the shift to this file", button_type="warning", width=220, align="end"
         )
         self.apply_btn.on_click(self.on_click_apply)
-        self.msg = pn.pane.Markdown("", styles={"font-size": "12px", "color": "#16a34a"}, visible=False)
+        self.msg = pn.pane.Markdown("", styles={"font-size": "12px", "color": "var(--c-green)"}, visible=False)
         self.figure = pn.Column(sizing_mode="stretch_width")  # (the spectrogram of the file)
         self.player = pn.Column(sizing_mode="stretch_width")
 
@@ -73,7 +74,7 @@ class ShiftTool(SubDash):
                 "The best shift is an estimate: check on the spectrogram that the lower band "
                 "(shifted annotations) lines up with the sounds, adjust it if needed, then "
                 "apply it.",
-                styles={"font-size": "12px", "color": "#6b7280"},
+                styles={"font-size": "12px", "color": "var(--c-muted)"},
             ),
             self.none_found,
             self.table,
@@ -192,6 +193,7 @@ class ShiftTool(SubDash):
         ax.text(0.003, 0.82, f"shifted {shift:+.2f} s", transform=ax.transAxes, fontsize=7,
                 color="white", va="center", bbox=dict(fc="black", alpha=0.6, lw=0))
         fig.tight_layout()
+        neutral_axes(fig)
         self.figure.objects = [pn.pane.Matplotlib(fig, dpi=100, tight=True,
                                                   sizing_mode="scale_width")]
 

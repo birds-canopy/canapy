@@ -9,6 +9,7 @@ import uuid
 import panel as pn
 import soundfile as sf
 from ..controler import Controler
+from .theme import theme_toggle
 
 _IMAGES_DIR = pathlib.Path(__file__).parents[1] / "images"
 
@@ -25,9 +26,9 @@ def custom_tooltip(text, direction="right", width=240, margin=(0, 10), align="ce
     html = (
         f'<div class="{uid}" style="position:relative;display:inline-block;cursor:help;">'
         f'<span style="display:inline-flex;align-items:center;justify-content:center;'
-        f'width:18px;height:18px;border-radius:50%;background:#e5e7eb;color:#6b7280;'
-        f'font-size:11px;font-weight:700;font-family:sans-serif;border:1px solid #d1d5db;">?</span>'
-        f'<div style="display:none;position:absolute;{pos}background:#1f2937;color:#f9fafb;'
+        f'width:18px;height:18px;border-radius:50%;background:var(--c-hover);color:var(--c-muted);'
+        f'font-size:11px;font-weight:700;font-family:sans-serif;border:1px solid var(--c-border-strong);">?</span>'
+        f'<div style="display:none;position:absolute;{pos}background:var(--c-tooltip);color:#f9fafb;border:1px solid var(--c-tooltip-border);'
         f'font-size:12px;font-family:sans-serif;line-height:1.5;padding:8px 10px;border-radius:6px;'
         f'width:{width}px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.25);white-space:normal;">'
         f'{text_html}</div></div>'
@@ -64,7 +65,7 @@ def dataset_info_badge(controler):
     audio_s = sum(_audio_duration(path, end)
                   for path, end in df.groupby("notated_path")["offset_s"].max().items())
     return pn.pane.HTML(
-        f"<span style='font-size:12px;color:#6b7280;'>"
+        f"<span style='font-size:12px;color:var(--c-muted);'>"
         f"<b>{len(sounds)}</b> samples &nbsp;·&nbsp; "
         f"<b>{_fmt_total(sounds_s)}</b> without silence &nbsp;·&nbsp; "
         f"<b>{_fmt_total(audio_s)}</b> of audio in total"
@@ -140,7 +141,7 @@ PAGE_HEADER_CSS = """
 }
 .page-subtitle {
     font-size: 14px;
-    color: #6b7280;
+    color: var(--c-muted);
     margin: 0;
 }
 audio {
@@ -166,13 +167,13 @@ SIDEBAR_BASE_CSS = """
     height: 100vh;
     overflow-y: hidden;
     z-index: 1000;
-    background-color: #f8fafc;
-    border-right: 2px solid #e2e8f0;
+    background-color: var(--c-page);
+    border-right: 2px solid var(--c-border);
     padding: 10px 12px;
     box-sizing: border-box;
 }
 .nav-divider {
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--c-border);
     margin: 8px 0;
 }
 body {
@@ -183,9 +184,9 @@ body {
 
 _DISABLED_BTN_CSS = """
 button.bk-btn {
-    background-color: #f1f5f9 !important;
-    color: #94a3b8 !important;
-    border: 1px solid #e2e8f0 !important;
+    background-color: var(--c-page) !important;
+    color: var(--c-faint) !important;
+    border: 1px solid var(--c-border) !important;
     cursor: not-allowed !important;
     font-weight: 400 !important;
     font-size: 13px !important;
@@ -197,9 +198,9 @@ button.bk-btn {
 
 _ACCESSIBLE_BTN_CSS = """
 button.bk-btn {
-    background-color: #f0fdf4 !important;
-    color: #166534 !important;
-    border: 1px solid #86efac !important;
+    background-color: var(--c-green-bg) !important;
+    color: var(--c-green-strong) !important;
+    border: 1px solid var(--c-green-border) !important;
     font-weight: 500 !important;
     font-size: 13px !important;
     border-radius: 6px !important;
@@ -207,15 +208,15 @@ button.bk-btn {
     box-shadow: none !important;
 }
 button.bk-btn:hover {
-    background-color: #dcfce7 !important;
+    background-color: var(--c-green-bg-strong) !important;
 }
 """
 
 _CURRENT_BTN_CSS = """
 button.bk-btn {
-    background-color: #dcfce7 !important;
-    color: #166534 !important;
-    border: 2px solid #111827 !important;
+    background-color: var(--c-green-bg-strong) !important;
+    color: var(--c-green-strong) !important;
+    border: 2px solid var(--c-current) !important;
     font-weight: 700 !important;
     font-size: 13px !important;
     border-radius: 6px !important;
@@ -226,9 +227,9 @@ button.bk-btn {
 
 _NEXT_STEP_BTN_CSS = """
 button.bk-btn {
-    background-color: #eff6ff !important;
-    color: #1d4ed8 !important;
-    border: 1px solid #93c5fd !important;
+    background-color: var(--c-blue-bg) !important;
+    color: var(--c-blue-strong) !important;
+    border: 1px solid var(--c-blue-border) !important;
     font-weight: 600 !important;
     font-size: 13px !important;
     border-radius: 6px !important;
@@ -236,15 +237,15 @@ button.bk-btn {
     box-shadow: none !important;
 }
 button.bk-btn:hover {
-    background-color: #dbeafe !important;
+    background-color: var(--c-blue-bg-hover) !important;
 }
 """
 
 _HOME_BTN_CSS = """
 button.bk-btn {
-    background-color: #f5f5f5 !important;
-    color: #555555 !important;
-    border: 1px solid #cccccc !important;
+    background-color: var(--c-page) !important;
+    color: var(--c-text-soft) !important;
+    border: 1px solid var(--c-border-strong) !important;
     font-weight: 500 !important;
     font-size: 13px !important;
     border-radius: 6px !important;
@@ -252,16 +253,16 @@ button.bk-btn {
     box-shadow: none !important;
 }
 button.bk-btn:hover {
-    background-color: #e8e8e8 !important;
-    color: #333333 !important;
+    background-color: var(--c-hover) !important;
+    color: var(--c-text) !important;
 }
 """
 
 _QUIT_BTN_CSS = """
 button.bk-btn {
-    background-color: #fff1f2 !important;
-    color: #be123c !important;
-    border: 1px solid #fda4af !important;
+    background-color: var(--c-red-bg) !important;
+    color: var(--c-red-strong) !important;
+    border: 1px solid var(--c-red-border) !important;
     font-weight: 500 !important;
     font-size: 13px !important;
     border-radius: 6px !important;
@@ -269,7 +270,7 @@ button.bk-btn {
     box-shadow: none !important;
 }
 button.bk-btn:hover {
-    background-color: #ffe4e6 !important;
+    background-color: var(--c-red-bg-hover) !important;
 }
 """
 
@@ -547,7 +548,7 @@ class SideBar(SubDash):
         self._spinner = spinner
 
         iterate_label = pn.pane.HTML(
-            "<div style='text-align:center;font-size:10px;color:#9ca3af;"
+            "<div style='text-align:center;font-size:10px;color:var(--c-faint);"
             "padding:0 4px;line-height:1.3;'>↻ iterate to improve</div>",
             margin=(0, 0, 0, 0),
         )
@@ -586,6 +587,7 @@ class SideBar(SubDash):
         items.append(pn.Spacer(height=8))
 
         self.layout = pn.Column(
+            theme_toggle(),
             *items,
             width=210,
             sizing_mode="stretch_height",

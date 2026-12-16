@@ -37,12 +37,12 @@ def _find_long_audio_files(audio_dir: Path, ext: str, max_duration_s: float) -> 
 FORM_CSS = """
 :host {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --primary-color: #4f46e5;
-    --bg-color: #f3f4f6;
-    --card-bg: #ffffff;
-    --text-main: #111827;
-    --text-muted: #6b7280;
-    --border-color: #e5e7eb;
+    --primary-color: var(--c-load);
+    --bg-color: var(--c-page);
+    --card-bg: var(--c-surface);
+    --text-main: var(--c-text);
+    --text-muted: var(--c-muted);
+    --border-color: var(--c-border);
 }
 .main-dashboard-area {
     background-color: var(--bg-color);
@@ -89,13 +89,13 @@ FORM_CSS = """
 .input-label {
     font-size: 13px;
     font-weight: 600;
-    color: #374151;
+    color: var(--c-text-soft);
     margin-bottom: 4px;
     display: block;
 }
 .form-card .bk-input {
     border-radius: 6px !important;
-    border: 1px solid var(--border-color) !important;
+    border: 1px solid var(--c-field-border) !important;
     font-size: 13px !important;
     color: var(--text-main) !important;
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
@@ -115,13 +115,13 @@ FORM_CSS = """
     margin: 0 !important; 
 }
 .form-card .bk-btn-default {
-    background-color: #ffffff !important;
-    color: #374151 !important;
-    border: 1px solid #d1d5db !important;
+    background-color: var(--c-surface) !important;
+    color: var(--c-text-soft) !important;
+    border: 1px solid var(--c-border-strong) !important;
 }
 .form-card .bk-btn-default:hover {
-    background-color: #f9fafb !important;
-    border-color: #9ca3af !important;
+    background-color: var(--c-page) !important;
+    border-color: var(--c-border-strong) !important;
 }
 .form-card .action-button .bk-btn-primary {
     background-color: var(--primary-color) !important;
@@ -130,7 +130,7 @@ FORM_CSS = """
     height: 45px !important; 
 }
 .form-card .action-button .bk-btn-primary:hover {
-    background-color: #4338ca !important;
+    background-color: var(--c-load-hover) !important;
 }
 
 :host, .bk, .bk-root {
@@ -149,18 +149,18 @@ class LoadDataDashboard(SubDash):
 
         two_paths_banner = pn.pane.HTML("""
 <div style="display:flex;gap:12px;margin:12px 0 4px 0;">
-  <div style="flex:1;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 14px;">
-    <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">Train a new model</div>
-    <div style="font-size:12px;color:#374151;line-height:1.5;">
+  <div style="flex:1;background:var(--c-green-bg);border:1px solid var(--c-green-border);border-radius:8px;padding:10px 14px;">
+    <div style="font-size:12px;font-weight:700;color:var(--c-green-strong);margin-bottom:4px;">Train a new model</div>
+    <div style="font-size:12px;color:var(--c-text-soft);line-height:1.5;">
       Fill in a data directory below, then follow the full pipeline:<br>
-      <span style="color:#6b7280;">Settings → Preprocess → Train → Eval → Export → Annotate</span>
+      <span style="color:var(--c-muted);">Settings → Preprocess → Train → Eval → Export → Annotate</span>
     </div>
   </div>
-  <div style="flex:1;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:10px 14px;">
-    <div style="font-size:12px;font-weight:700;color:#1d4ed8;margin-bottom:4px;">Already have a model?</div>
-    <div style="font-size:12px;color:#374151;line-height:1.5;">
+  <div style="flex:1;background:var(--c-blue-bg);border:1px solid var(--c-blue-border);border-radius:8px;padding:10px 14px;">
+    <div style="font-size:12px;font-weight:700;color:var(--c-blue-strong);margin-bottom:4px;">Already have a model?</div>
+    <div style="font-size:12px;color:var(--c-text-soft);line-height:1.5;">
       Load your exported model below (section&nbsp;4).<br>
-      <span style="color:#6b7280;">Once loaded, you can jump straight to Annotate.</span>
+      <span style="color:var(--c-muted);">Once loaded, you can jump straight to Annotate.</span>
     </div>
   </div>
 </div>
@@ -257,7 +257,7 @@ class LoadDataDashboard(SubDash):
         # SR detection section
         self._detected_sr = None
         self.sr_detected_display = pn.pane.HTML(
-            "<span style='color:#6b7280;font-size:13px;'>Not detected — select a data directory above.</span>",
+            "<span style='color:var(--c-muted);font-size:13px;'>Not detected — select a data directory above.</span>",
             sizing_mode="stretch_width",
             align="center",
         )
@@ -303,8 +303,9 @@ class LoadDataDashboard(SubDash):
         self.btn_load.on_click(self._load_data)
 
         if getattr(self.controler, 'audio_directory', None):
-            audio_dir = self.controler.audio_directory
-            annots_dir = getattr(self.controler, 'annots_directory', None)
+            # after a trim, the untouched dataset: the trimmed copy is temporary
+            audio_dir = self.controler._original_audio_directory or self.controler.audio_directory
+            annots_dir = self.controler._original_annots_directory or self.controler.annots_directory
             
             if audio_dir == annots_dir:
                 self.mode_selector.value = "combined"
@@ -380,9 +381,9 @@ class LoadDataDashboard(SubDash):
             ),
             
             pn.pane.HTML("""
-<div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:10px 14px;margin-top:10px;">
-  <span style="font-size:12px;font-weight:700;color:#1d4ed8;">Already have a trained model?</span>
-  <span style="font-size:12px;color:#374151;"> — Load it here to skip the training pipeline and go directly to <b>Annotate</b>.</span>
+<div style="background:var(--c-blue-bg);border:1px solid var(--c-blue-border);border-radius:8px;padding:10px 14px;margin-top:10px;">
+  <span style="font-size:12px;font-weight:700;color:var(--c-blue-strong);">Already have a trained model?</span>
+  <span style="font-size:12px;color:var(--c-text-soft);"> — Load it here to skip the training pipeline and go directly to <b>Annotate</b>.</span>
 </div>
 """, sizing_mode="stretch_width", margin=(0, 0, 6, 0)),
             pn.pane.HTML("<div class='section-header'>4. Pre-trained Model (optional)</div>"),
@@ -527,6 +528,8 @@ class LoadDataDashboard(SubDash):
 
             self.controler.audio_directory = audio_dir
             self.controler.annots_directory = annots_dir
+            self.controler._original_audio_directory = None
+            self.controler._original_annots_directory = None
             self.controler.output_directory = output_dir
             # Keep spectrograms inside the output directory (e.g. canapy_output/spectrograms)
             # instead of letting Corpus default them next to the audio files.
@@ -631,7 +634,7 @@ class LoadDataDashboard(SubDash):
         if sr:
             self._detected_sr = sr
             self.sr_detected_display.object = (
-                f"<span style='color:#059669;font-weight:600;font-size:13px;'>{sr} Hz</span>"
+                f"<span style='color:var(--c-green);font-weight:600;font-size:13px;'>{sr} Hz</span>"
             )
             choices = self._compute_valid_sr_choices(sr)
 
@@ -642,5 +645,5 @@ class LoadDataDashboard(SubDash):
         else:
             self._detected_sr = None
             self.sr_detected_display.object = (
-                "<span style='color:#dc2626;font-size:13px;'>Could not detect — no audio files found.</span>"
+                "<span style='color:var(--c-red);font-size:13px;'>Could not detect — no audio files found.</span>"
             )

@@ -15,14 +15,15 @@ from bokeh.models import ColumnDataSource
 from bokeh.models import LinearColorMapper, LogColorMapper, BasicTicker, LogTicker
 from bokeh.models import ColorBar
 from bokeh.models import WheelZoomTool
-from bokeh.palettes import Blues256
 
 from ..timings import seconds_to_audio
 
-_BLUES_WHITE_TO_DARK = tuple(reversed(Blues256))
+# from transparent to blue, for a light or a dark page
+_BLUES = tuple(f"#2f74c8{alpha:02x}" for alpha in range(256))
 
 CONTEXT_S = 0.5  # on each side of a segment shown among its neighbours
 TICK_FONTSIZE = 12  # of the segment thumbnails, shown at about half their size
+TICK_COLOUR = "#838992"  # readable on a light and on a dark page
 
 
 def plot_bokeh_confusion_matrix(cm, classes=None, title=None, scale="linear"):
@@ -51,10 +52,10 @@ def plot_bokeh_confusion_matrix(cm, classes=None, title=None, scale="linear"):
     if scale == "log":
         positive = cm[cm > 0]
         low = float(positive.min()) if positive.size else 1e-3
-        colormap = LogColorMapper(palette=_BLUES_WHITE_TO_DARK, low=low, high=1)
+        colormap = LogColorMapper(palette=_BLUES, low=low, high=1)
         ticker = LogTicker()
     else:
-        colormap = LinearColorMapper(palette=_BLUES_WHITE_TO_DARK, low=0, high=1)
+        colormap = LinearColorMapper(palette=_BLUES, low=0, high=1)
         ticker = BasicTicker()
 
     p = figure(
@@ -158,20 +159,21 @@ def _draw_label_band(ax, annotations, shape, start_s, hop_s):
     n_mels, n_frames = shape
     low, height = n_mels * 1.03, n_mels * 0.2
     for onset_s, offset_s, label, is_segment in annotations:
-        left = max((onset_s - start_s) / hop_s, -0.5)
-        right = min((offset_s - start_s) / hop_s, n_frames - 0.5)
+        gap = n_frames * 0.0015  # between two touching labels
+        left = max((onset_s - start_s) / hop_s, -0.5) + gap
+        right = min((offset_s - start_s) / hop_s, n_frames - 0.5) - gap
         if right <= left:
             continue
         ax.add_patch(matplotlib.patches.Rectangle(
-            (left, low), right - left, height, clip_on=False, ec="white", lw=1.5,
-            fc="#2563eb" if is_segment else "#e5e7eb"))
+            (left, low), right - left, height, clip_on=False, lw=0,
+            fc="#2f6fd0" if is_segment else TICK_COLOUR))
         # a label wider than its box would run over its neighbours
         if is_segment or right - left > n_frames * 0.014 * (len(str(label)) + 0.5):
             ax.text((left + right) / 2, low + height / 2, label, ha="center", va="center_baseline",
                     fontsize=TICK_FONTSIZE - 1, clip_on=False,
-                    color="white" if is_segment else "#374151",
+                    color="white",
                     fontweight="bold" if is_segment else "normal",
-                    bbox=dict(fc="#2563eb", ec="none", pad=1) if is_segment else None)
+                    bbox=dict(fc="#2f6fd0", ec="none", pad=1) if is_segment else None)
 
 
 def plot_segment_melspectrogram(
@@ -264,7 +266,7 @@ def plot_segment_melspectrogram(
         ax.set_ylim(-0.5, n_mels - 0.5)
 
         # labels outside the picture, large enough for the smallest thumbnails
-        text = dict(color="#374151", fontsize=TICK_FONTSIZE, clip_on=False)
+        text = dict(color=TICK_COLOUR, fontsize=TICK_FONTSIZE, clip_on=False)
 
         freqs = frequency_ticks(fmin, fmax)
         for freq_hz, row in zip(freqs, _mel_rows(freqs, n_mels, fmin, fmax)):

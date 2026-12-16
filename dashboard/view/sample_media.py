@@ -88,8 +88,8 @@ def _stat_text(name, value, reference, scale, digits, unit):
         return title + text
     median, low, high = reference[name]
     if not low <= value <= high:
-        text = f"<span style='color:#ea580c;font-weight:700'>{text}</span>"
-    return (title + text + f" <span style='color:#6b7280'>(class "
+        text = f"<span style='color:var(--c-amber);font-weight:700'>{text}</span>"
+    return (title + text + f" <span style='color:var(--c-muted)'>(class "
             f"{median / scale:.{digits}f})</span>")
 
 
@@ -145,9 +145,9 @@ class SampleStats:
         self.layout = pn.Column(
             self.duration_pane, self.centroid_pane, self.slope_pane,
             width=220, align="center", margin=(10, 10),
-            styles={"background": "#eff6ff", "border": "1px solid #bfdbfe",
+            styles={"background": "var(--c-stats-bg)", "border": "1px solid var(--c-stats-border)",
                     "border-radius": "4px", "padding": "8px 10px", "font-size": "11px",
-                    "color": "#1e3a8a"},
+                    "color": "var(--c-blue-strong)"},
         )
 
     def compare(self, reference):

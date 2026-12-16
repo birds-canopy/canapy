@@ -13,12 +13,13 @@ import pandas as pd
 import panel as pn
 import plotly.graph_objects as go
 import soundfile as sf
-from bokeh.palettes import Category10, Category20, turbo
+from bokeh.palettes import Category10, Category20, Turbo256
 
 from canapy.correction import match_annotation
 from canapy.outliers import find_outliers, find_shifted_files, outliers_params
 
 from ..helpers import Registry, SubDash, custom_tooltip
+from ..theme import CLEAR, NEUTRAL
 from .shifts import ShiftTool
 
 logger = logging.getLogger("canapy")
@@ -66,12 +67,12 @@ def _player(wav, duration, autoplay=False):
     )
     return (
         f'<div style="display:flex;align-items:center;gap:8px;font:12px sans-serif">'
-        '<button title="play from the start" style="width:30px;height:26px;border:1px solid #d1d5db;'
-        'border-radius:4px;background:white;cursor:pointer" '
+        '<button title="play from the start" style="width:30px;height:26px;border:1px solid var(--c-border-strong);'
+        'border-radius:4px;background:var(--c-surface);cursor:pointer" '
         "onclick=\"const a=this.parentNode.querySelector('audio');a.currentTime=0;a.play();\">"
         '&#9654;</button>'
         f'<progress max="{duration:.4f}" value="0" style="width:90px;height:8px"></progress>'
-        f'<span class="t" style="font-variant-numeric:tabular-nums;color:#374151">'
+        f'<span class="t" style="font-variant-numeric:tabular-nums;color:var(--c-text-soft)">'
         f'{0:.{digits}f} / {total} s</span>'
         f'<audio preload="auto" {play_once} onplay="{tick}" '
         f'src="data:audio/wav;base64,{wav}"></audio></div>'
@@ -83,7 +84,8 @@ def _palette(n):
         return list(Category10[10][:n])
     if n <= 20:
         return list(Category20[20][:n])
-    return list(turbo(n))
+    # without the two ends of turbo, too dark for a dark page
+    return [Turbo256[round(24 + i * 208 / (n - 1))] for i in range(n)]
 
 
 def _text_color(color):
@@ -137,7 +139,7 @@ class OutlierTool(SubDash):
             name="Detect outliers", button_type="primary", width=160, height=32, align="end"
         )
         self.detect_btn.on_click(self.run_detection)
-        self.status = pn.pane.Markdown("", styles={"font-size": "12px", "color": "#6b7280"})
+        self.status = pn.pane.Markdown("", styles={"font-size": "12px", "color": "var(--c-muted)"})
 
         self.plot_area = pn.Column(sizing_mode="stretch_width")  # (the map, once detected)
         self.shift_tool = ShiftTool(self, params)  # (files whose annotations seem shifted)
@@ -146,7 +148,7 @@ class OutlierTool(SubDash):
             name="Save corrections", button_type="primary", width=200, disabled=True
         )
         self.save_btn.on_click(self.on_click_save)
-        self.save_msg = pn.pane.HTML(styles=dict(color="green", background="white"), visible=False)
+        self.save_msg = pn.pane.HTML(styles=dict(color="var(--c-green)", background="var(--c-surface)"), visible=False)
         self.table = pn.widgets.Tabulator(
             pd.DataFrame(columns=COLUMNS), show_index=False, selectable=1, height=440,
             width=LIST_WIDTH, layout="fit_data_stretch",
@@ -159,7 +161,7 @@ class OutlierTool(SubDash):
         self.table_help = pn.pane.Markdown(
             "Click a row to see and hear the segment. If its label is wrong, click *Relabel* or type the new label in the "
             "*correction* column, then save.",
-            styles={"font-size": "12px", "color": "#6b7280"},
+            styles={"font-size": "12px", "color": "var(--c-muted)"},
         )
         self.detail = pn.Column(sizing_mode="stretch_width")  # (the sample of the clicked row)
         self.map_section = pn.Column(
@@ -201,7 +203,7 @@ class OutlierTool(SubDash):
                 "Finds the segments that sound like another label than their own, and the files "
                 "whose annotations are shifted in time. Nothing is changed until you apply a "
                 "shift or save corrections.",
-                styles={"font-size": "13px", "color": "#374151"},
+                styles={"font-size": "13px", "color": "var(--c-text-soft)"},
             ),
             pn.Row(
                 _field("Neighbors", self.neighbors_input,
@@ -229,7 +231,7 @@ class OutlierTool(SubDash):
                                   width=190, align="center")
         go_to.on_click(lambda event: setattr(self.tabs, "active", target))
         return pn.Row(
-            pn.pane.Markdown(text, styles={"font-size": "13px", "color": "#374151"},
+            pn.pane.Markdown(text, styles={"font-size": "13px", "color": "var(--c-text-soft)"},
                              sizing_mode="stretch_width"),
             go_to, sizing_mode="stretch_width",
         )
@@ -324,7 +326,7 @@ class OutlierTool(SubDash):
 
     def _clear_detail(self):
         text = "Select a segment in the list." if len(self.outliers) else "No outlier found."
-        self.detail.objects = [pn.pane.Markdown(text, styles={"color": "#6b7280"})]
+        self.detail.objects = [pn.pane.Markdown(text, styles={"color": "var(--c-muted)"})]
 
     def drop_file(self, notated_path):
         """The outliers of a file are outdated once its annotations are shifted: their rows
@@ -386,7 +388,7 @@ class OutlierTool(SubDash):
             customdata=outliers["key"],
             marker=dict(size=outlier_size, symbol="diamond",
                         color=outliers["label"].map(self.colors),
-                        line=dict(color="black", width=2), opacity=1.0),
+                        line=dict(color=NEUTRAL, width=2), opacity=1.0),
         ))
         hidden = dict(visible=False)
         fig.update_layout(
@@ -395,10 +397,10 @@ class OutlierTool(SubDash):
                             "(diamonds: outliers, click one to see it)",
                        font=dict(size=13)),
             legend=dict(itemsizing="constant"),
-            plot_bgcolor="white",
+            plot_bgcolor=CLEAR, paper_bgcolor=CLEAR, font=dict(color=NEUTRAL),
         )
         if three_d:
-            fig.update_layout(scene=dict(xaxis=hidden, yaxis=hidden, zaxis=hidden))
+            fig.update_layout(scene=dict(bgcolor=CLEAR, xaxis=hidden, yaxis=hidden, zaxis=hidden))
         else:
             fig.update_layout(xaxis=hidden, yaxis=hidden)
         plot = pn.pane.Plotly(fig, height=520, sizing_mode="stretch_width")
@@ -464,11 +466,11 @@ class OutlierTool(SubDash):
             wav = _wav(path, segment.onset_s, segment.offset_s)
             context = _wav(path, segment.onset_s - CONTEXT_S, segment.offset_s + CONTEXT_S)
             segment_player = pn.pane.HTML(_player(*wav), margin=(2, 0))
-            label_style = {"font-size": "12px", "color": "#6b7280"}
+            label_style = {"font-size": "12px", "color": "var(--c-muted)"}
             current = pn.Column(
                 pn.pane.HTML(
                     f'{self._badge(segment.label)} <b style="margin-left:6px">#{row + 1} this '
-                    f'segment</b> <span style="color:#6b7280;font-size:12px;margin-left:6px">'
+                    f'segment</b> <span style="color:var(--c-muted);font-size:12px;margin-left:6px">'
                     f'{pathlib.Path(path).name}, {segment.onset_s:.2f} s, '
                     f'{segment.offset_s - segment.onset_s:.2f} s long</span>'),
                 pn.Row(
@@ -499,7 +501,7 @@ class OutlierTool(SubDash):
             view = pn.FlexBox(
                 current, proposed, flex_wrap="wrap", gap="12px",
                 sizing_mode="stretch_width",
-                styles={"border": "1px solid #e5e7eb", "border-radius": "8px", "padding": "8px"},
+                styles={"border": "1px solid var(--c-border)", "border-radius": "8px", "padding": "8px"},
             )
             self.registry[outlier.key] = (view, segment_player, wav)
         view, segment_player, wav = self.registry[outlier.key]
@@ -526,7 +528,7 @@ class OutlierTool(SubDash):
             segment = sample.iloc[0]
             header.object = (
                 f'{self._badge(label)} <b style="margin-left:6px">sounds like {label}</b> '
-                f'<span style="color:#6b7280;font-size:12px;margin-left:6px">typical {label} '
+                f'<span style="color:var(--c-muted);font-size:12px;margin-left:6px">typical {label} '
                 f'{state["index"] + 1}/{len(keys)}, {segment.offset_s - segment.onset_s:.2f} s long'
                 '</span>')
             body.objects = [

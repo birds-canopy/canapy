@@ -14,11 +14,11 @@ logger = logging.getLogger("canapy-dashboard")
 
 EXPORT_CSS = """
 .export-card {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 18px 20px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     box-sizing: border-box;
 }
 .section-header {
@@ -26,15 +26,15 @@ EXPORT_CSS = """
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #6b7280;
-    border-bottom: 1px solid #e5e7eb;
+    color: var(--c-muted);
+    border-bottom: 1px solid var(--c-border);
     padding-bottom: 6px;
     margin-bottom: 10px;
 }
 .field-label {
     font-size: 12px;
     font-weight: 600;
-    color: #374151;
+    color: var(--c-text-soft);
     margin-bottom: 2px;
 }
 """
@@ -42,7 +42,7 @@ EXPORT_CSS = """
 
 def _spinner_col(label, indicator, status):
     return pn.Column(
-        pn.pane.HTML(f"<span style='font-size:12px; color:#6b7280;'>{label}</span>"),
+        pn.pane.HTML(f"<span style='font-size:12px; color:var(--c-muted);'>{label}</span>"),
         indicator,
         status,
         sizing_mode="stretch_width",
@@ -51,19 +51,19 @@ def _spinner_col(label, indicator, status):
 
 
 def _idle():
-    return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Idle</p>"
+    return "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Idle</p>"
 
 
 def _set_status(obj, status, duration=0.0):
     if status == "running":
-        obj.object = "<p style='color:#2563eb; font-weight:600; margin:4px 0 0 0; font-size:12px;'>Training...</p>"
+        obj.object = "<p style='color:var(--c-blue); font-weight:600; margin:4px 0 0 0; font-size:12px;'>Training...</p>"
     elif status == "done":
         obj.object = (
-            f"<p style='color:#16a34a; font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
+            f"<p style='color:var(--c-green); font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
             f"Done {round(duration, 1)} s</p>"
         )
     elif status == "skipped":
-        obj.object = "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Skipped</p>"
+        obj.object = "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Skipped</p>"
     elif status == "idle":
         obj.object = _idle()
 
@@ -105,7 +105,7 @@ class ExportDashboard(SubDash):
                 margin=(20, 10),
             ),
             sizing_mode="stretch_both",
-            background="#f8fafc",
+            background="var(--c-page)",
         )
 
     def _build_config_panel(self):
@@ -187,15 +187,15 @@ class ExportDashboard(SubDash):
     def _build_export_config_panel(self):
         _EXPORT_CONFIG_CSS = """
             button.bk-btn {
-                background-color: #dcfce7 !important;
-                color: #166534 !important;
-                border: 1px solid #86efac !important;
+                background-color: var(--c-green-bg-strong) !important;
+                color: var(--c-green-strong) !important;
+                border: 1px solid var(--c-green-border) !important;
                 font-weight: bold !important;
                 border-radius: 6px !important;
                 font-size: 13px !important;
             }
             button.bk-btn:hover {
-                background-color: #bbf7d0 !important;
+                background-color: var(--c-green-bg-hover) !important;
             }
         """
         self._export_config_name_input = pn.widgets.TextInput(
@@ -218,7 +218,7 @@ class ExportDashboard(SubDash):
         return pn.Column(
             pn.pane.HTML("<div class='section-header'>Export Configuration</div>"),
             pn.pane.HTML(
-                "<p style='font-size:13px;color:#6b7280;margin:0 0 10px 0;'>"
+                "<p style='font-size:13px;color:var(--c-muted);margin:0 0 10px 0;'>"
                 "Save the current hyperparameters and audio settings as a TOML file. "
                 "This is independent from the model export above — you can reload this config next time via Settings."
                 "</p>"
@@ -259,21 +259,21 @@ class ExportDashboard(SubDash):
 
         if not chosen_syn and not chosen_nsyn:
             self.info_msg.object = (
-                "<span style='color:#d97706;font-size:12px;'>Select at least one model.</span>"
+                "<span style='color:var(--c-amber);font-size:12px;'>Select at least one model.</span>"
             )
             return
 
         out_dir = self.dir_input.value.strip()
         if not out_dir:
             self.info_msg.object = (
-                "<span style='color:#dc2626;font-size:12px;'>Please set an output directory.</span>"
+                "<span style='color:var(--c-red);font-size:12px;'>Please set an output directory.</span>"
             )
             return
 
         self._commit_from_eval()
         self.export_btn.disabled = True
         self.export_btn.loading = True
-        self.info_msg.object = "<span style='color:#6b7280;font-size:12px;'>Running...</span>"
+        self.info_msg.object = "<span style='color:var(--c-muted);font-size:12px;'>Running...</span>"
         _set_status(self.syn_status,  "idle")
         _set_status(self.nsyn_status, "idle")
 
@@ -302,13 +302,13 @@ class ExportDashboard(SubDash):
                 self.controler.model_root = Path(out_dir)
                 self.sidebar.on_export_done()
                 self.info_msg.object = (
-                    f"<span style='color:#16a34a;font-weight:600;font-size:12px;'>"
+                    f"<span style='color:var(--c-green);font-weight:600;font-size:12px;'>"
                     f"Export complete → {out_dir}</span>"
                 )
                 logger.info(f"Export done → {out_dir}")
             except Exception as e:
                 logger.exception("Export error")
-                self.info_msg.object = f"<span style='color:#dc2626;font-size:12px;'>Error: {e}</span>"
+                self.info_msg.object = f"<span style='color:var(--c-red);font-size:12px;'>Error: {e}</span>"
                 self.syn_indicator.value = False
                 self.nsyn_indicator.value = False
             finally:
@@ -321,12 +321,12 @@ class ExportDashboard(SubDash):
         try:
             path = self.controler.export_config(self._export_config_name_input.value)
             self._export_config_msg.object = (
-                f"<span style='color:#16a34a;font-size:12px;'>Saved to <code>{path}</code></span>"
+                f"<span style='color:var(--c-green);font-size:12px;'>Saved to <code>{path}</code></span>"
             )
             self._export_config_name_input.value = self.controler.get_default_export_config_name()
         except Exception as e:
             self._export_config_msg.object = (
-                f"<span style='color:#dc2626;font-size:12px;'>Error: {e}</span>"
+                f"<span style='color:var(--c-red);font-size:12px;'>Error: {e}</span>"
             )
 
     def begin(self):

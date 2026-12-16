@@ -15,6 +15,7 @@ from .view.train.train_dash import TrainDashboard
 from .view.eval.eval_dash import EvalDashboard
 from .view.export.export_dash import ExportDashboard
 from .view.helpers import Registry
+from .view.theme import restore_theme
 from .view.preprocess.preprocess_dash import PreprocessDashboard
 from .view.home.home_dash import HomeDashboard
 from .view.annotate.annotate_dash import AnnotateDashboard
@@ -83,6 +84,7 @@ class CanapyDashboard(pn.viewable.Viewer):
         self.switch_panel()
 
     def __panel__(self):
+        restore_theme()
         return self.current_view
 
     def switch_panel(self):
@@ -121,7 +123,8 @@ class CanapyDashboard(pn.viewable.Viewer):
     def show(self, **kwargs):
         logger.info("Starting server...")
         # Run the server in the main thread (blocking) rather than threaded=True.
-        super().show(title="Canapy", port=self.port, threaded=False, open=True)
+        # (a function: it is called in each browser session, which restore_theme needs)
+        pn.serve(self.__panel__, title="Canapy", port=self.port, threaded=False, show=True)
 
     def stop(self):
         logger.info("Server shut down.")

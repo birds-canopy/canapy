@@ -29,11 +29,11 @@ MODELS_HELP = (
 
 TRAIN_CSS = """
 .train-card {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 18px 20px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     box-sizing: border-box;
 }
 """
@@ -58,7 +58,7 @@ class TrainDashboard(SubDash):
 
         self._leave_warning = pn.Column(
             pn.pane.HTML(
-                "<div style='background:#fef3c7;border:2px solid #f59e0b;"
+                "<div style='background:var(--c-amber-bg-strong);border:2px solid var(--c-amber-border);"
                 "border-radius:8px;padding:14px 18px;font-size:14px;'>"
                 "<b>⚠ Hyperparameter search in progress</b><br>"
                 "If you leave this page, the search will be stopped. Continue?"
@@ -101,7 +101,7 @@ class TrainDashboard(SubDash):
                 margin=(20, 10),
             ),
             sizing_mode="stretch_both",
-            background="#f8fafc",
+            background="var(--c-page)",
         )
     def _toggle_btn_css(self, opened=False):
         angle = "90deg" if opened else "0deg"
@@ -200,7 +200,7 @@ class TrainDashboard(SubDash):
         n_evals = getattr(c, "opt_max_evals", 100)
         parallel = getattr(c, "opt_parallel", False)
         mode = "Random Parallel" if parallel else "Bayesian sequential"
-        chip = "background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;border-radius:4px;padding:2px 8px;font-size:12px;font-family:monospace;"
+        chip = "background:var(--c-blue-bg);color:var(--c-blue-strong);border:1px solid var(--c-blue-border);border-radius:4px;padding:2px 8px;font-size:12px;font-family:monospace;"
         return (
             f"<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;'>"
             f"<span style='{chip}'>{n_evals} trials</span>"
@@ -223,7 +223,7 @@ class TrainDashboard(SubDash):
 
 def _spinner_col(label, indicator, status):
     return pn.Column(
-        pn.pane.HTML(f"<span style='font-size:12px; color:#6b7280;'>{label}</span>"),
+        pn.pane.HTML(f"<span style='font-size:12px; color:var(--c-muted);'>{label}</span>"),
         indicator,
         status,
         sizing_mode="stretch_width",
@@ -257,7 +257,7 @@ class TrainerDashboard(SubDash):
         self.models_select.param.watch(self._on_models_change, "value")
         self.models_note = pn.pane.HTML("", margin=(6, 0, 0, 10))
         self.models_row = pn.Row(
-            pn.pane.HTML("<span style='font-size:13px;color:#374151;"
+            pn.pane.HTML("<span style='font-size:13px;color:var(--c-text-soft);"
                          "font-weight:600;'>Models to train</span>",
                          align="center", margin=(0, 8, 0, 0)),
             self.models_select,
@@ -299,7 +299,7 @@ class TrainerDashboard(SubDash):
 
         self.opt_indicator = pn.indicators.LoadingSpinner(value=False, width=40, height=40)
         self.opt_status = pn.pane.HTML(
-            "<span style='color:#6b7280; font-size:13px;'>Recommended for new data.</span>"
+            "<span style='color:var(--c-muted); font-size:13px;'>Recommended for new data.</span>"
         )
         self.opt_progress = pn.widgets.Progress(
             value=0,
@@ -310,7 +310,7 @@ class TrainerDashboard(SubDash):
         )
         self.opt_progress_text = pn.pane.HTML(
             "",
-            styles={"font-size": "12px", "color": "#6b7280"},
+            styles={"font-size": "12px", "color": "var(--c-muted)"},
             visible=False,
         )
         self._opt_running = False
@@ -344,7 +344,7 @@ class TrainerDashboard(SubDash):
 
         self.params_display = pn.pane.Markdown(
             f"**Current params:** {self.controler._config_display_name or 'default'}",
-            styles={"font-size": "13px", "color": "#374151"},
+            styles={"font-size": "13px", "color": "var(--c-text-soft)"},
             align="center",
             margin=(0, 0, 0, 16),
         )
@@ -393,7 +393,7 @@ class TrainerDashboard(SubDash):
         self.train_btn.disabled = not chosen
         self.models_note.object = (
             "" if chosen else
-            "<span style='color:#d97706;font-size:12px;'>Select at least one model.</span>"
+            "<span style='color:var(--c-amber);font-size:12px;'>Select at least one model.</span>"
         )
 
     def on_click_stop_search(self, event):
@@ -407,7 +407,7 @@ class TrainerDashboard(SubDash):
         self.stop_search_btn.visible = True
         self.stop_search_btn.disabled = False
         self.opt_status.object = (
-            "<span style='color:#d97706; font-size:13px;'><b>Running hyperparameter search...</b></span>"
+            "<span style='color:var(--c-amber); font-size:13px;'><b>Running hyperparameter search...</b></span>"
         )
         self.opt_indicator.value = True
         self.opt_progress.value = 0
@@ -462,7 +462,7 @@ class TrainerDashboard(SubDash):
                 duration = time.time() - tic
                 if best_params is None:
                     _safe_ui(lambda: setattr(self.opt_status, 'object',
-                        "<span style='color:#dc2626; font-size:13px;'>"
+                        "<span style='color:var(--c-red); font-size:13px;'>"
                         "<b>Optimization was interrupted.</b>"))
                 else:
                     lines = []
@@ -471,13 +471,13 @@ class TrainerDashboard(SubDash):
                     _safe_ui(lambda: setattr(self.params_display, 'object',
                         "🤓 **Best params found:**\n```\n" + "\n".join(lines) + "\n```"))
                     _safe_ui(lambda: setattr(self.opt_status, 'object',
-                        f"<span style='color:#16a34a; font-size:13px;'>"
+                        f"<span style='color:var(--c-green); font-size:13px;'>"
                         f"<b>Done</b> in {round(duration, 1)} s</span>"))
                     _safe_ui(lambda: setattr(self.optimize_btn, 'visible', False))
                     _safe_ui(lambda: setattr(self.parent._hp_info_alert, 'visible', False))
             except Exception as e:
                 _safe_ui(lambda: setattr(self.opt_status, 'object',
-                    f"<span style='color:#dc2626; font-size:13px;'>Error: {e}</span>"))
+                    f"<span style='color:var(--c-red); font-size:13px;'>Error: {e}</span>"))
             finally:
                 self._opt_running = False
                 _safe_ui(lambda: setattr(self.opt_indicator, 'value', False))
@@ -552,11 +552,11 @@ class AnnotatorDashboard(SubDash):
 # --- helpers ---
 
 def _idle():
-    return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Idle</p>"
+    return "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Idle</p>"
 
 
 def _skipped():
-    return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Skipped</p>"
+    return "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Skipped</p>"
 
 
 def _run(indicator, status, step):
@@ -570,9 +570,9 @@ def _run(indicator, status, step):
 
 def _set(obj, status, duration=0.0):
     if status == "running":
-        obj.object = "<p style='color:#2563eb; font-weight:600; margin:4px 0 0 0; font-size:12px;'>Running...</p>"
+        obj.object = "<p style='color:var(--c-blue); font-weight:600; margin:4px 0 0 0; font-size:12px;'>Running...</p>"
     elif status == "done":
         obj.object = (
-            f"<p style='color:#16a34a; font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
+            f"<p style='color:var(--c-green); font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
             f"Done {round(duration, 1)} s</p>"
         )

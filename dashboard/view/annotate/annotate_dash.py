@@ -22,11 +22,11 @@ SUB_ANNOTATORS = ("syn-esn", "nsyn-esn")
 
 ANNOTATE_CSS = """
 .annotate-card {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 18px 20px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     box-sizing: border-box;
 }
 .section-header {
@@ -34,8 +34,8 @@ ANNOTATE_CSS = """
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #6b7280;
-    border-bottom: 1px solid #e5e7eb;
+    color: var(--c-muted);
+    border-bottom: 1px solid var(--c-border);
     padding-bottom: 6px;
     margin-bottom: 10px;
 }
@@ -44,7 +44,7 @@ ANNOTATE_CSS = """
 
 def _spinner_col(label, indicator, status):
     return pn.Column(
-        pn.pane.HTML(f"<span style='font-size:12px; color:#6b7280;'>{label}</span>"),
+        pn.pane.HTML(f"<span style='font-size:12px; color:var(--c-muted);'>{label}</span>"),
         indicator,
         status,
         sizing_mode="stretch_width",
@@ -53,21 +53,21 @@ def _spinner_col(label, indicator, status):
 
 
 def _idle():
-    return "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Idle</p>"
+    return "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Idle</p>"
 
 
 def _set_status(obj, status, duration=0.0):
     if status == "annotating":
         obj.object = (
-            "<p style='color:#2563eb; font-weight:600; margin:4px 0 0 0; font-size:12px;'>Annotating...</p>"
+            "<p style='color:var(--c-blue); font-weight:600; margin:4px 0 0 0; font-size:12px;'>Annotating...</p>"
         )
     elif status == "done":
         obj.object = (
-            f"<p style='color:#16a34a; font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
+            f"<p style='color:var(--c-green); font-weight:600; margin:4px 0 0 0; font-size:12px;'>"
             f"Done {round(duration, 1)} s</p>"
         )
     elif status == "skipped":
-        obj.object = "<p style='margin:4px 0 0 0; color:#9ca3af; font-size:12px;'>Skipped</p>"
+        obj.object = "<p style='margin:4px 0 0 0; color:var(--c-faint); font-size:12px;'>Skipped</p>"
     elif status == "idle":
         obj.object = _idle()
 
@@ -144,7 +144,7 @@ class AnnotateDashboard(SubDash):
                 margin=(20, 10),
             ),
             sizing_mode="stretch_both",
-            background="#f8fafc",
+            background="var(--c-page)",
         )
 
         self._validate_audio_on_init()
@@ -170,7 +170,7 @@ class AnnotateDashboard(SubDash):
         self.dataset_load_btn.on_click(self._load_external_dataset)
 
         self.dataset_status = pn.pane.HTML(
-            "<span style='color:#6b7280;font-size:12px;'>No dataset loaded.</span>",
+            "<span style='color:var(--c-muted);font-size:12px;'>No dataset loaded.</span>",
             sizing_mode="stretch_width",
         )
 
@@ -305,24 +305,24 @@ class AnnotateDashboard(SubDash):
         folder_str = self.dataset_input.value.strip()
         if not folder_str:
             self.dataset_status.object = (
-                "<span style='color:#dc2626;font-size:12px;'>Please enter or browse a folder path.</span>"
+                "<span style='color:var(--c-red);font-size:12px;'>Please enter or browse a folder path.</span>"
             )
             return
         folder_path = Path(folder_str)
         if not folder_path.exists():
             self.dataset_status.object = (
-                f"<span style='color:#dc2626;font-size:12px;'>Folder not found: {folder_str}</span>"
+                f"<span style='color:var(--c-red);font-size:12px;'>Folder not found: {folder_str}</span>"
             )
             return
 
-        self.dataset_status.object = "<span style='color:#d97706;font-size:12px;'>Loading...</span>"
+        self.dataset_status.object = "<span style='color:var(--c-amber);font-size:12px;'>Loading...</span>"
 
         audio_files = sorted(
             [f for f in folder_path.rglob("*") if f.suffix.lower() in AUDIO_EXTENSIONS]
         )
         if not audio_files:
             self.dataset_status.object = (
-                "<span style='color:#dc2626;font-size:12px;'>No audio files found in folder.</span>"
+                "<span style='color:var(--c-red);font-size:12px;'>No audio files found in folder.</span>"
             )
             return
 
@@ -338,7 +338,7 @@ class AnnotateDashboard(SubDash):
 
         if not valid_files:
             self.dataset_status.object = (
-                "<span style='color:#dc2626;font-size:12px;'>No readable audio files found.</span>"
+                "<span style='color:var(--c-red);font-size:12px;'>No readable audio files found.</span>"
             )
             return
 
@@ -363,7 +363,7 @@ class AnnotateDashboard(SubDash):
 
         total_s = sum(durations)
         self.dataset_status.object = (
-            f"<span style='color:#16a34a;font-weight:600;font-size:12px;'>"
+            f"<span style='color:var(--c-green);font-weight:600;font-size:12px;'>"
             f"✓ {len(valid_files)} file(s) — {total_s:.1f} s ({total_s/3600:.2f} h) total</span>"
         )
         logger.info(f"External corpus loaded: {len(valid_files)} files from {folder_path}")
@@ -374,7 +374,7 @@ class AnnotateDashboard(SubDash):
     def _on_annotate(self, event):
         if not self._external_corpus:
             self.info_msg.object = (
-                "<span style='color:#dc2626;font-size:12px;'>No corpus loaded. Load a dataset first.</span>"
+                "<span style='color:var(--c-red);font-size:12px;'>No corpus loaded. Load a dataset first.</span>"
             )
             return
 
@@ -385,7 +385,7 @@ class AnnotateDashboard(SubDash):
 
         if not chosen:
             self.info_msg.object = (
-                "<span style='color:#d97706;font-size:12px;'>Please select at least one model.</span>"
+                "<span style='color:var(--c-amber);font-size:12px;'>Please select at least one model.</span>"
             )
             return
 
@@ -402,7 +402,7 @@ class AnnotateDashboard(SubDash):
         missing = [m for m in chosen if m not in self._available_models]
         if missing:
             self.info_msg.object = (
-                "<span style='color:#dc2626;font-size:12px;'>"
+                "<span style='color:var(--c-red);font-size:12px;'>"
                 + " &nbsp;·&nbsp; ".join(f"No <b>{m}</b> model found" for m in missing)
                 + "</span>"
             )
@@ -411,7 +411,7 @@ class AnnotateDashboard(SubDash):
         models_to_run = {k: v for k, v in self._available_models.items() if k in chosen}
 
         self.btn_run.disabled = True
-        self.info_msg.object = "<span style='color:#6b7280;font-size:12px;'>Running...</span>"
+        self.info_msg.object = "<span style='color:var(--c-muted);font-size:12px;'>Running...</span>"
 
         for stat_obj in [self.syn_status, self.nsyn_status, self.ens_status]:
             _set_status(stat_obj, "idle")
@@ -471,13 +471,13 @@ class AnnotateDashboard(SubDash):
             self.export_dir_input.disabled = False
             self.export_dir_browse_btn.disabled = False
             self.info_msg.object = (
-                "<span style='color:#16a34a;font-weight:600;font-size:12px;'>All tasks completed.</span>"
+                "<span style='color:var(--c-green);font-weight:600;font-size:12px;'>All tasks completed.</span>"
             )
             logger.info("Annotation sequence finished.")
 
         except Exception as e:
             logger.exception("Annotation Error")
-            self.info_msg.object = f"<span style='color:#dc2626;font-size:12px;'>Error: {str(e)}</span>"
+            self.info_msg.object = f"<span style='color:var(--c-red);font-size:12px;'>Error: {str(e)}</span>"
             self.syn_indicator.value = False
             self.nsyn_indicator.value = False
             self.ens_indicator.value = False
@@ -499,7 +499,7 @@ class AnnotateDashboard(SubDash):
             except AlreadySegmented:
                 self.segmentation_panel.mark_unavailable()
                 self.info_msg.object = (
-                    "<span style='color:#d97706;font-size:12px;'>Predictions are "
+                    "<span style='color:var(--c-amber);font-size:12px;'>Predictions are "
                     "already at syllable level; exported without splitting "
                     "them again.</span>"
                 )
@@ -507,7 +507,7 @@ class AnnotateDashboard(SubDash):
             except Exception as error:
                 logger.exception(f"Syllable segmentation failed for {name}")
                 self.info_msg.object = (
-                    f"<span style='color:#dc2626;font-size:12px;'>"
+                    f"<span style='color:var(--c-red);font-size:12px;'>"
                     f"Segmentation error ({name}): {error}. Predictions "
                     f"exported unsegmented.</span>"
                 )
@@ -530,10 +530,10 @@ class AnnotateDashboard(SubDash):
                 target = out_dir / ts / name
                 self.controler.export_predictions(pred, target)
             self.info_msg.object = (
-                f"<span style='color:#16a34a;font-size:12px;'>Exported to: {out_dir.name}/{ts}</span>"
+                f"<span style='color:var(--c-green);font-size:12px;'>Exported to: {out_dir.name}/{ts}</span>"
             )
         except Exception as e:
-            self.info_msg.object = f"<span style='color:#dc2626;font-size:12px;'>Export error: {e}</span>"
+            self.info_msg.object = f"<span style='color:var(--c-red);font-size:12px;'>Export error: {e}</span>"
 
     def _on_export_segmented(self, event):
         """Split the predictions with the panel's settings, then write them.
@@ -546,7 +546,7 @@ class AnnotateDashboard(SubDash):
         self.btn_export_segmented.disabled = True
         self.btn_export_segmented.loading = True
         self.info_msg.object = (
-            "<span style='color:#d97706;font-size:12px;'>Segmenting predictions...</span>"
+            "<span style='color:var(--c-amber);font-size:12px;'>Segmenting predictions...</span>"
         )
 
         def run():
@@ -567,13 +567,13 @@ class AnnotateDashboard(SubDash):
                 # saying "exported" over it would hide it
                 if segmented:
                     self.info_msg.object = (
-                        f"<span style='color:#16a34a;font-size:12px;'>Exported "
+                        f"<span style='color:var(--c-green);font-size:12px;'>Exported "
                         f"phrases and syllables to: {out_dir.name}/{ts}</span>"
                     )
             except Exception as error:
                 logger.exception("Segmented export failed")
                 self.info_msg.object = (
-                    f"<span style='color:#dc2626;font-size:12px;'>"
+                    f"<span style='color:var(--c-red);font-size:12px;'>"
                     f"Export error: {error}</span>"
                 )
             finally:

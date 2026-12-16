@@ -11,6 +11,7 @@ from canapy.correction import make_annot_key
 
 from .classmerge import RepertoireView
 from ..helpers import SubDash, Registry, SideBar, custom_tooltip
+from ..theme import neutral_figure
 from ..ordering import anchor_of, anchors_of, restore_page
 from ..sample_media import SampleMedia, SampleStats, class_stats, sample_row
 from ..bounds_editor import MARGIN_MAX_S, MODAL_CSS, BoundsEditor
@@ -19,27 +20,27 @@ logger = logging.getLogger("canapy-dashboard")
 
 SAMPLE_CSS = """
 .sample-card {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 8px;
     padding: 15px;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     margin-bottom: 15px;
 }
 .selector-card {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 6px;
     padding: 5px;
     transition: all 0.2s;
 }
 .selector-card:hover {
-    border-color: #3b82f6;
+    border-color: var(--c-blue-border);
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 .sample-row-card {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 8px;
     padding: 15px;
     margin-bottom: 15px;
@@ -78,7 +79,7 @@ class SampleCorrectionDashboard(SubDash):
             disabled=True 
         )
         self.save_btn.on_click(self.on_click_save)
-        self.save_msg = pn.pane.HTML(styles=dict(color="green", background="white"), visible=False)
+        self.save_msg = pn.pane.HTML(styles=dict(color="var(--c-green)", background="var(--c-surface)"), visible=False)
 
         self.repertoire_view = RepertoireView(
             self, num_panel=1, orientation="column", num_samples=100, page_size=5,
@@ -86,6 +87,7 @@ class SampleCorrectionDashboard(SubDash):
 
         fig, self.counts = plot_bokeh_label_count(self.controler.misclassified_segments)
         fig.min_border = 0
+        neutral_figure(fig)
         self.bokeh_pane = pn.pane.Bokeh(fig, sizing_mode="stretch_width", height=280)
 
         self.sample_container = pn.Column(
@@ -106,10 +108,10 @@ class SampleCorrectionDashboard(SubDash):
                     scroll=True,
                     min_height=200,
                     styles={
-                        "background": "#f8f9fa",
+                        "background": "var(--c-inset)",
                         "padding": "15px",
                         "border-radius": "8px",
-                        "border": "1px solid #dee2e6",
+                        "border": "1px solid var(--c-border)",
                     },
                     sizing_mode="stretch_width",
                 ),
@@ -213,6 +215,7 @@ class SampleCorrectionDashboard(SubDash):
         self.build_class_selectors()
         fig, self.counts = plot_bokeh_label_count(self.controler.misclassified_segments)
         fig.min_border = 0
+        neutral_figure(fig)
         self.bokeh_pane.object = fig
         for lbl, count in saved_counts.items():
             if lbl in self.registry["class"] and count > 0:
@@ -426,7 +429,7 @@ class SingleSampleCorrectorView(SubDash):
 
         self.number_pane = pn.pane.Markdown(
             f"**#{display_num}**",
-            styles={'font-size': '14px', 'color': '#9ca3af', 'font-weight': '600'},
+            styles={'font-size': '14px', 'color': 'var(--c-faint)', 'font-weight': '600'},
             width=40, 
             align='center'
         )
@@ -445,21 +448,21 @@ class SingleSampleCorrectorView(SubDash):
             direction="right",
         )
 
-        self.label_status = pn.pane.Markdown("", styles={"font-size": "10px", "color": "orange"})
+        self.label_status = pn.pane.Markdown("", styles={"font-size": "10px", "color": "var(--c-amber)"})
 
         self.edit_btn = pn.widgets.Button(
             name="Edit boundaries", button_type="primary",
             width=140, height=30, margin=(4, 0, 0, 0),
             stylesheets=["""
                 button.bk-btn {
-                    background-color: #2563eb !important;
-                    border-color: #2563eb !important;
+                    background-color: var(--c-edit) !important;
+                    border-color: var(--c-edit) !important;
                     color: #ffffff !important;
                     font-weight: 600 !important;
                     font-size: 12px !important;
                     border-radius: 6px !important;
                 }
-                button.bk-btn:hover { background-color: #1d4ed8 !important; }
+                button.bk-btn:hover { background-color: var(--c-edit-hover) !important; }
             """],
         )
         self.edit_btn.on_click(self._open_bounds_editor)
@@ -492,7 +495,7 @@ class SingleSampleCorrectorView(SubDash):
         except Exception as error:
             logger.exception("Could not open the bounds editor")
             self.bounds_status.object = (
-                f"<span style='color:#dc2626;'>Editor error: {error}</span>"
+                f"<span style='color:var(--c-red);'>Editor error: {error}</span>"
             )
             return
         self.parent.open_modal(editor.layout)
@@ -544,7 +547,7 @@ class SingleSampleCorrectorView(SubDash):
         self._refresh_thumbnail(*self.bounds_correction)
         self.stats.set_duration(bounds[1] - bounds[0])
         self.bounds_status.object = (
-            f"<span style='color:#16a34a;'>bounds "
+            f"<span style='color:var(--c-green);'>bounds "
             f"{bounds[0]:.3f}–{bounds[1]:.3f} s pending</span>"
         )
         if not self.bounds_corrected:

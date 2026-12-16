@@ -36,7 +36,7 @@ def _fitting_n_fft(n_fft, win_length, sampling_rate):
 def _warning_html(warning):
     if not warning:
         return ""
-    return f"<div style='font-size:12px;color:#b45309;margin-top:4px;'>⚠️ {warning}</div>"
+    return f"<div style='font-size:12px;color:var(--c-amber-strong);margin-top:4px;'>⚠️ {warning}</div>"
 
 
 def _sampling_rate_warning(tuned_rate, files_rate, fmax):
@@ -56,22 +56,22 @@ def _sampling_rate_warning(tuned_rate, files_rate, fmax):
 
 
 def _preset_btn_stylesheet(color, selected=False):
-    border = "#374151" if selected else "transparent"
+    border = "var(--c-text-soft)" if selected else f"color-mix(in srgb, {color} 45%, transparent)"
     return f"""
         button.bk-btn {{
-            background-color: {color} !important;
+            background-color: color-mix(in srgb, {color} var(--c-preset-fill), var(--c-surface)) !important;
             border: 2px solid {border} !important;
             border-radius: 10px !important;
             font-weight: 600 !important;
             font-size: 13px !important;
-            color: #374151 !important;
+            color: var(--c-text-soft) !important;
             box-shadow: none !important;
             white-space: normal !important;
             line-height: 1.3 !important;
         }}
         button.bk-btn:hover {{
             opacity: 0.82 !important;
-            border-color: #374151 !important;
+            border-color: var(--c-text-soft) !important;
         }}
     """
 
@@ -84,16 +84,16 @@ SETTINGS_CSS = """
 .settings-section-header {
     font-size: 15px;
     font-weight: 700;
-    color: #475569;
+    color: var(--c-text-soft);
     text-transform: uppercase;
     letter-spacing: 1px;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--c-border);
     padding-bottom: 8px;
     margin-bottom: 16px;
 }
 .settings-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 10px;
     padding: 24px;
     margin-bottom: 20px;
@@ -101,10 +101,10 @@ SETTINGS_CSS = """
 .settings-subsection-header {
     font-size: 12px;
     font-weight: 700;
-    color: #64748b;
+    color: var(--c-muted);
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--c-border);
     padding-bottom: 5px;
     margin-top: 18px;
     margin-bottom: 10px;
@@ -112,7 +112,7 @@ SETTINGS_CSS = """
 .settings-column-title {
     font-size: 20px;
     font-weight: 700;
-    color: #1e293b;
+    color: var(--c-text);
 }
 """
 
@@ -599,15 +599,15 @@ class SettingsDashboard(SubDash):
 
         _export_config_css = """
             button.bk-btn {
-                background-color: #dcfce7 !important;
-                color: #166534 !important;
-                border: 1px solid #86efac !important;
+                background-color: var(--c-green-bg-strong) !important;
+                color: var(--c-green-strong) !important;
+                border: 1px solid var(--c-green-border) !important;
                 font-weight: bold !important;
                 border-radius: 6px !important;
                 font-size: 13px !important;
             }
             button.bk-btn:hover {
-                background-color: #bbf7d0 !important;
+                background-color: var(--c-green-bg-hover) !important;
             }
         """
         self._export_config_btn = pn.widgets.Button(
@@ -628,7 +628,7 @@ class SettingsDashboard(SubDash):
             sizing_mode="stretch_width",
         )
         self._export_config_msg = pn.pane.Markdown(
-            "", styles={"font-size": "12px", "color": "#166534"}, visible=False
+            "", styles={"font-size": "12px", "color": "var(--c-green-strong)"}, visible=False
         )
 
         self.advanced_audio_block = pn.Column(
@@ -669,7 +669,7 @@ class SettingsDashboard(SubDash):
         self.advanced_training_block = pn.Column(
             pn.pane.HTML("<div class='settings-subsection-header'>Training</div>"),
             pn.pane.HTML(
-                "<p style='font-size:12px;color:#e67e22;margin:0 0 8px 0;'>"
+                "<p style='font-size:12px;color:var(--c-amber);margin:0 0 8px 0;'>"
                 "⚠ Changing these parameters invalidates the current train/test split "
                 "and resets model training.</p>"
             ),
@@ -683,7 +683,7 @@ class SettingsDashboard(SubDash):
 
         self.reservoir_block = pn.Column(
             pn.pane.HTML("<div class='settings-subsection-header'>Reservoir (syn & nsyn)</div>"),
-            pn.pane.HTML("<p style='font-size:12px;color:#64748b;margin:0 0 10px 0;'>These parameters can be automatically optimised by the hyperparameter search run just before model training.</p>"),
+            pn.pane.HTML("<p style='font-size:12px;color:var(--c-muted);margin:0 0 10px 0;'>These parameters can be automatically optimised by the hyperparameter search run just before model training.</p>"),
             _make_param_row("Spectral radius (sr)", self.sr_input, "sr"),
             _make_param_row("Leak rate (leak)", self.leak_input, "leak"),
             _make_param_row("Input scaling MFCC (iss)", self.iss_input, "iss"),
@@ -764,7 +764,7 @@ class SettingsDashboard(SubDash):
         species_card = pn.Column(
             pn.pane.HTML("<div class='settings-section-header'>Species Presets</div>"),
             pn.pane.HTML(
-                "<span style='font-size:12px;color:#6b7280;'>"
+                "<span style='font-size:12px;color:var(--c-muted);'>"
                 "Select a preset to pre-fill species parameters."
                 "</span>",
                 margin=(0, 0, 10, 0),
@@ -776,7 +776,7 @@ class SettingsDashboard(SubDash):
 
             pn.pane.HTML("<div class='settings-subsection-header'>Load Config</div>"),
             pn.pane.HTML(
-                "<span style='font-size:12px;color:#6b7280;'>"
+                "<span style='font-size:12px;color:var(--c-muted);'>"
                 "Override settings by loading a .toml config file."
                 "</span>",
                 margin=(0, 0, 6, 0),
@@ -795,7 +795,7 @@ class SettingsDashboard(SubDash):
             pn.Spacer(height=12),
             pn.pane.HTML("<div class='settings-subsection-header'>Export Config</div>"),
             pn.pane.HTML(
-                "<span style='font-size:12px;color:#6b7280;'>"
+                "<span style='font-size:12px;color:var(--c-muted);'>"
                 "Config name"
                 "</span>",
                 margin=(0, 0, 6, 0),
@@ -831,26 +831,26 @@ class SettingsDashboard(SubDash):
 
         intro_banner = pn.pane.HTML("""
 <div style="display:flex;gap:10px;margin:4px 0 2px 0;">
-  <div style="flex:1;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:9px 12px;">
-    <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:3px;">🐦 Use a species preset</div>
-    <div style="font-size:11.5px;color:#374151;line-height:1.45;">
+  <div style="flex:1;background:var(--c-green-bg);border:1px solid var(--c-green-border);border-radius:8px;padding:9px 12px;">
+    <div style="font-size:12px;font-weight:700;color:var(--c-green-strong);margin-bottom:3px;">🐦 Use a species preset</div>
+    <div style="font-size:11.5px;color:var(--c-text-soft);line-height:1.45;">
       Working on a known species (canary, finch, mouse…)? Load a preset to pre-fill the species parameters.
     </div>
   </div>
-  <div style="flex:1;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:9px 12px;">
-    <div style="font-size:12px;font-weight:700;color:#1d4ed8;margin-bottom:3px;">📂 Load your own config</div>
-    <div style="font-size:11.5px;color:#374151;line-height:1.45;">
+  <div style="flex:1;background:var(--c-blue-bg);border:1px solid var(--c-blue-border);border-radius:8px;padding:9px 12px;">
+    <div style="font-size:12px;font-weight:700;color:var(--c-blue-strong);margin-bottom:3px;">📂 Load your own config</div>
+    <div style="font-size:11.5px;color:var(--c-text-soft);line-height:1.45;">
       Reuse a <code>.toml</code> you exported in a previous session.
     </div>
   </div>
-  <div style="flex:1;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:9px 12px;">
-    <div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px;">✏️ Set them by hand</div>
-    <div style="font-size:11.5px;color:#374151;line-height:1.45;">
+  <div style="flex:1;background:var(--c-amber-bg);border:1px solid var(--c-amber-border);border-radius:8px;padding:9px 12px;">
+    <div style="font-size:12px;font-weight:700;color:var(--c-amber-strong);margin-bottom:3px;">✏️ Set them by hand</div>
+    <div style="font-size:11.5px;color:var(--c-text-soft);line-height:1.45;">
       Edit the species parameters directly for a new species or fine-tuning.
     </div>
   </div>
 </div>
-<div style="font-size:11.5px;color:#6b7280;line-height:1.45;margin:8px 2px 0 2px;">
+<div style="font-size:11.5px;color:var(--c-muted);line-height:1.45;margin:8px 2px 0 2px;">
   A preset or config is only a <b>starting point</b>. You can still tweak any field afterwards. Some settings
   (e.g. <b>Hyperparameter Search</b>) don't depend on your species and can be changed anytime.
 </div>
@@ -881,7 +881,7 @@ class SettingsDashboard(SubDash):
                 styles={"padding": "0 24px", "overflow-y": "auto"},
             ),
             sizing_mode="stretch_both",
-            background="#ffffff",
+            background="var(--c-page)",
         )
 
     def _build_preset_selector(self):
@@ -892,7 +892,7 @@ class SettingsDashboard(SubDash):
         presets_dir = self.controler.config_dir / "presets"
 
         if not presets_dir.exists():
-            return pn.pane.HTML("<i style='color:#9ca3af;font-size:12px;'>No presets directory found.</i>"), status
+            return pn.pane.HTML("<i style='color:var(--c-faint);font-size:12px;'>No presets directory found.</i>"), status
 
         preset_files = sorted(
             p for p in presets_dir.iterdir()
@@ -900,7 +900,7 @@ class SettingsDashboard(SubDash):
         )
 
         if not preset_files:
-            return pn.pane.HTML("<i style='color:#9ca3af;font-size:12px;'>No presets found.</i>"), status
+            return pn.pane.HTML("<i style='color:var(--c-faint);font-size:12px;'>No presets found.</i>"), status
 
         for i, path in enumerate(preset_files):
             color = _PRESET_PALETTE[i % len(_PRESET_PALETTE)]
@@ -987,7 +987,7 @@ class SettingsDashboard(SubDash):
     def _apply_preset(self, _):
         if self._selected_preset_path is None:
             self._preset_status.object = (
-                "<span style='font-size:12px;color:#dc2626;'>No preset selected.</span>"
+                "<span style='font-size:12px;color:var(--c-red);'>No preset selected.</span>"
             )
             return
         try:
@@ -997,14 +997,14 @@ class SettingsDashboard(SubDash):
             self.controler._config_display_name = self._selected_preset_path.stem
             name = self._selected_preset_path.stem.replace("_", " ").title()
             self._preset_status.object = (
-                f"<span style='font-size:12px;color:#059669;'>Preset <b>{name}</b> applied.</span>"
+                f"<span style='font-size:12px;color:var(--c-green);'>Preset <b>{name}</b> applied.</span>"
                 + _warning_html(warning)
             )
             self._show_applied(f"Preset '{name}' applied successfully.", warning)
             logger.info(f"Applied preset: {self._selected_preset_path.stem}")
         except Exception as e:
             self._preset_status.object = (
-                f"<span style='font-size:12px;color:#dc2626;'>Error: {e}</span>"
+                f"<span style='font-size:12px;color:var(--c-red);'>Error: {e}</span>"
             )
 
     def _browse_config(self, _):
@@ -1026,13 +1026,13 @@ class SettingsDashboard(SubDash):
         path_str = self.config_path_input.value.strip()
         if not path_str:
             self.config_load_status.object = (
-                "<span style='font-size:12px;color:#dc2626;'>Please select a config file first.</span>"
+                "<span style='font-size:12px;color:var(--c-red);'>Please select a config file first.</span>"
             )
             return
         path = Path(path_str)
         if not path.exists():
             self.config_load_status.object = (
-                "<span style='font-size:12px;color:#dc2626;'>File not found.</span>"
+                "<span style='font-size:12px;color:var(--c-red);'>File not found.</span>"
             )
             return
         try:
@@ -1045,14 +1045,14 @@ class SettingsDashboard(SubDash):
             warning = self._merge_config(loaded.data)
             self.controler._config_display_name = path.stem
             self.config_load_status.object = (
-                "<span style='font-size:12px;color:#059669;'>Config loaded and applied.</span>"
+                "<span style='font-size:12px;color:var(--c-green);'>Config loaded and applied.</span>"
                 + _warning_html(warning)
             )
             self._show_applied(f"Config '{path.name}' applied successfully.", warning)
             logger.info(f"Loaded config: {path}")
         except Exception as e:
             self.config_load_status.object = (
-                f"<span style='font-size:12px;color:#dc2626;'>Error: {e}</span>"
+                f"<span style='font-size:12px;color:var(--c-red);'>Error: {e}</span>"
             )
 
     def _refresh_widgets_from_config(self):
@@ -1263,18 +1263,18 @@ class SettingsDashboard(SubDash):
             self.status.object = "Settings applied successfully."
             self.status.alert_type = "success"
             self.apply_status.object = (
-                "<span style='font-size:12px;color:#059669;'>✓ Settings applied successfully.</span>"
+                "<span style='font-size:12px;color:var(--c-green);'>✓ Settings applied successfully.</span>"
             )
 
     def _on_click_export_config(self, event):
         try:
             path = self.controler.export_config(self._export_config_name_input.value)
             self._export_config_msg.object = f"Saved to `{path}`"
-            self._export_config_msg.styles = {"font-size": "12px", "color": "#166534"}
+            self._export_config_msg.styles = {"font-size": "12px", "color": "var(--c-green-strong)"}
             self._export_config_name_input.value = self.controler.get_default_export_config_name()
         except Exception as e:
             self._export_config_msg.object = f"Error: {e}"
-            self._export_config_msg.styles = {"font-size": "12px", "color": "#be123c"}
+            self._export_config_msg.styles = {"font-size": "12px", "color": "var(--c-red-strong)"}
         self._export_config_msg.visible = True
 
     def _validate(self):

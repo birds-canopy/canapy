@@ -31,6 +31,8 @@ from canapy.segmentation.corpus import unsegmented_labels, untouched_labels
 from canapy.segmentation.features import contours
 from canapy.segmentation.grouping import estimate, pool_by_label
 
+from .theme import NEUTRAL, neutral_axes
+
 logger = logging.getLogger("canapy")
 
 PREVIEW_MIN_SYLLABLES = 3
@@ -43,7 +45,7 @@ OVERVIEW_ROW_IN = 0.85
 PHRASE_COLOUR = "#60a5fa"
 SYLLABLE_COLOUR = "#4ade80"
 ELEMENT_COLOUR = "#9ca3af"
-ENERGY_COLOUR = "#374151"
+ENERGY_COLOUR = NEUTRAL
 THRESHOLD_COLOUR = "#f97316"
 # extremes make poor examples: too short to split, too long to read
 DURATION_QUANTILES = (0.10, 0.90)
@@ -54,11 +56,11 @@ SPECTROGRAM_FLOOR_DB = -70.0
 
 SEGMENTATION_CSS = """
 .seg-card {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 18px 20px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     box-sizing: border-box;
 }
 .seg-section {
@@ -66,14 +68,14 @@ SEGMENTATION_CSS = """
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #6b7280;
-    border-bottom: 1px solid #e5e7eb;
+    color: var(--c-muted);
+    border-bottom: 1px solid var(--c-border);
     padding-bottom: 6px;
     margin: 4px 0 12px 0;
 }
 .seg-lead {
     font-size: 13px;
-    color: #374151;
+    color: var(--c-text-soft);
     line-height: 1.5;
 }
 .seg-details .bk-panel-models-layout-Card {
@@ -157,7 +159,7 @@ def _toggle_btn_css(opened=False):
     """
 
 
-def _note(text, colour="#6b7280"):
+def _note(text, colour="var(--c-muted)"):
     return f"<span style='color:{colour};font-size:12px;'>{text}</span>"
 
 
@@ -174,7 +176,7 @@ def _hint(help_text, margin=(0, 0, 0, -4)):
 
 def _field(label, widget, help_text=""):
     """A widget with the label Panel does not draw for it, plus its tooltip."""
-    header = pn.pane.HTML(f"<span style='font-size:11px;color:#6b7280;"
+    header = pn.pane.HTML(f"<span style='font-size:11px;color:var(--c-muted);"
                           f"font-weight:600;text-transform:uppercase;"
                           f"letter-spacing:0.6px;'>{label}</span>",
                           margin=(0, 0, 0, 0))
@@ -411,23 +413,23 @@ def draw_example(example, note="", params=None, whole=False):
     annotate(axes[0], [(0.0, example["duration"])], PHRASE_COLOUR, 9)
     axes[0].set_title(f"predicted, 1 annotation of {example['duration'] * 1000:.0f} ms"
                       + (", not segmented" if whole else ""),
-                      fontsize=9, loc="left", color="#374151")
+                      fontsize=9, loc="left", color=NEUTRAL)
     if whole:
         axes[-1].set_xlabel("seconds", fontsize=8)
         fig.tight_layout()
-        return fig
+        return neutral_axes(fig)
 
     annotate(axes[1], example["segments"], SYLLABLE_COLOUR, 7)
     axes[1].set_title(
         f"segmented, {len(example['segments'])} annotations, same label"
         + (f"  ({note})" if note else ""),
-        fontsize=9, loc="left", color="#374151")
+        fontsize=9, loc="left", color=NEUTRAL)
     if trace:
         draw_amplitude(axes[2], example, trace)
     axes[-1].set_xlabel("seconds", fontsize=8)
 
     fig.tight_layout()
-    return fig
+    return neutral_axes(fig)
 
 
 def draw_overview(examples, label, pooled, first=1, total=None, whole=False):
@@ -452,7 +454,7 @@ def draw_overview(examples, label, pooled, first=1, total=None, whole=False):
         if ax is not axes[-1]:
             ax.set_xticklabels([])
         ax.text(1.004, 0.5, f"{len(example['segments'])}", transform=ax.transAxes,
-                va="center", fontsize=7, fontweight="bold", color="#374151")
+                va="center", fontsize=7, fontweight="bold", color=NEUTRAL)
 
     last = first + rows - 1
     span = f"samples {first}\u2013{last}" + (f" of {total}" if total else "")
@@ -464,10 +466,10 @@ def draw_overview(examples, label, pooled, first=1, total=None, whole=False):
         title += f" Pooled period {period * 1000:.0f} ms."
     else:
         title += " Period measured on each sample."
-    axes[0].set_title(title, fontsize=9, loc="left", color="#374151")
+    axes[0].set_title(title, fontsize=9, loc="left", color=NEUTRAL)
     axes[-1].set_xlabel("seconds", fontsize=8)
     fig.tight_layout()
-    return fig
+    return neutral_axes(fig)
 
 
 class SyllableSegmentationPanel:
@@ -497,7 +499,7 @@ class SyllableSegmentationPanel:
         self.toggle_btn.on_click(self._on_toggle)
 
         self.summary = pn.pane.Markdown(
-            "", styles={"font-size": "13px", "color": "#6b7280"},
+            "", styles={"font-size": "13px", "color": "var(--c-muted)"},
             align="center", margin=(0, 0, 0, 12),
         )
         self.collapsed = pn.Row(
@@ -514,7 +516,7 @@ class SyllableSegmentationPanel:
             pn.pane.HTML(f"<div class='seg-lead'>{DETAILS_TEXT}</div>",
                          sizing_mode="stretch_width"),
             title="What this does", collapsed=True, collapsible=True,
-            header_background="#f9fafb", css_classes=["seg-details"],
+            header_background="var(--c-inset)", css_classes=["seg-details"],
             margin=(0, 0, 12, 0), sizing_mode="stretch_width",
         )
 
@@ -807,7 +809,7 @@ class SyllableSegmentationPanel:
         )
         self.page_row.visible = True
 
-    def _clear_preview(self, message, colour="#6b7280"):
+    def _clear_preview(self, message, colour="var(--c-muted)"):
         if self._figure is not None:
             plt.close(self._figure)
             self._figure = None
@@ -842,7 +844,7 @@ class SyllableSegmentationPanel:
             self._sync_label_toggle()
             self._example = None
             self._clear_preview("No labelled phrase to show for this model.",
-                                "#d97706")
+                                "var(--c-amber)")
             return
 
         self._candidates = candidates
@@ -875,7 +877,7 @@ class SyllableSegmentationPanel:
 
         if figure is None:
             self._clear_preview(
-                failure or f"No phrase of {label} could be drawn.", "#d97706")
+                failure or f"No phrase of {label} could be drawn.", "var(--c-amber)")
             return
 
         if self._figure is not None:

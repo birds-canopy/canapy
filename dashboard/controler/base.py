@@ -1285,6 +1285,18 @@ class Controler:
         trimmed_audio_dir = self.output_directory / "audio_trimmed"
         trimmed_annots_dir = self.output_directory / "annots_trimmed"
 
+        # Checked before the previous trim is deleted: the current corpus may read it.
+        kept_share = (non_sil_dur + keep_sil) / (non_sil_dur + total_sil_orig)
+        needed = kept_share * sum(Path(p).stat().st_size for p in df["notated_path"].unique())
+        available = shutil.disk_usage(self.output_directory).free + sum(
+            f.stat().st_size for f in trimmed_audio_dir.glob("*")
+        )
+        if needed > available:
+            raise OSError(
+                f"not enough disk space in {self.output_directory}: about "
+                f"{needed / 1e9:.1f} GB needed, {available / 1e9:.1f} GB available."
+            )
+
         # Clear any leftover files from a previous trim before writing new ones.
         if trimmed_audio_dir.exists():
             for f in trimmed_audio_dir.glob("*"):

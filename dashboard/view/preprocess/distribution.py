@@ -11,11 +11,11 @@ from bokeh.plotting import figure
 from matplotlib.cbook import boxplot_stats
 
 from ..ordering import anchor_of
+from ..theme import NEUTRAL, neutral_figure
 
 BOX_COLUMNS = ["label", "lower", "q1", "median", "q3", "upper"]
 OUTLIER_COLUMNS = ["label", "value", "key", "file", "time"]
-BLUE = "#3b82f6"
-DARK = "#1f2937"
+BLUE = "#4f86cf"
 
 
 def box_and_outliers(frame, value_col, classes):
@@ -62,6 +62,7 @@ def _base_figure(classes, title, y_label):
     )
     fig.yaxis.axis_label = y_label
     fig.xaxis.major_label_orientation = np.pi / 2 if len(classes) > 10 else np.pi / 4
+    neutral_figure(fig)
     fig.xgrid.grid_line_color = None
     return fig
 
@@ -82,17 +83,17 @@ def distribution_figure(frame, value_col, classes, y_label, title, on_select):
     boxes, outliers = box_and_outliers(frame, value_col, classes)
 
     box_source = ColumnDataSource(boxes)
-    fig.segment(x0="label", y0="lower", x1="label", y1="upper", color=DARK, source=box_source)
+    fig.segment(x0="label", y0="lower", x1="label", y1="upper", color=NEUTRAL, source=box_source)
     for end in ("lower", "upper"):
-        fig.vbar(x="label", top=end, bottom=end, width=0.35, line_color=DARK, source=box_source)
-    fig.vbar(x="label", top="q3", bottom="q1", width=0.7, fill_color=BLUE, line_color=DARK,
+        fig.vbar(x="label", top=end, bottom=end, width=0.35, line_color=NEUTRAL, source=box_source)
+    fig.vbar(x="label", top="q3", bottom="q1", width=0.7, fill_color=BLUE, line_color=NEUTRAL,
              source=box_source)
     fig.vbar(x="label", top="median", bottom="median", width=0.7, line_color="white",
              line_width=2, source=box_source)
 
     source = ColumnDataSource(outliers)
     points = fig.scatter(
-        x="label", y="value", size=7, fill_color="white", line_color=DARK, source=source,
+        x="label", y="value", size=7, fill_color="white", line_color=NEUTRAL, source=source,
         hover_fill_color="#f59e0b", nonselection_fill_alpha=1, nonselection_line_alpha=1,
     )
     fig.add_tools(

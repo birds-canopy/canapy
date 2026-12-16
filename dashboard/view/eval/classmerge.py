@@ -4,12 +4,14 @@
 import math
 from pathlib import Path
 
+import matplotlib
 import panel as pn
 import pandas as pd
 
 from canapy.plots import plot_bokeh_confusion_matrix
 
 from ..helpers import SubDash, Registry, custom_tooltip
+from ..theme import neutral_figure
 
 pn.extension("tabulator")
 
@@ -20,11 +22,11 @@ MERGE_CSS = """
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 .dashboard-col {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 15px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     height: 100%;           
     display: flex;          
     flex-direction: column; 
@@ -32,17 +34,17 @@ MERGE_CSS = """
     box-sizing: border-box;
 }
 .inner-metric-card {
-    background-color: #f9fafb;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-inset);
+    border: 1px solid var(--c-border);
     border-radius: 6px;
     padding: 10px;
 }
 .col-header {
     font-size: 16px;
     font-weight: 700;
-    color: #1f2937;
+    color: var(--c-text);
     margin-bottom: 15px;
-    border-bottom: 2px solid #f3f4f6;
+    border-bottom: 2px solid var(--c-border);
     padding-bottom: 8px;
     text-transform: uppercase;
     flex-shrink: 0; 
@@ -55,15 +57,15 @@ MERGE_CSS = """
     padding-bottom: 20px; 
 }
 .sample-card {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background-color: var(--c-inset);
+    border: 1px solid var(--c-border);
     border-radius: 6px;
     margin-bottom: 15px;
 }
 .corrector-input input {
     text-align: center;
     font-size: 13px;
-    color: #374151;
+    color: var(--c-text-soft);
     font-weight: 500;
 }
 """
@@ -95,11 +97,11 @@ class ClassMergeDashboard(SubDash):
                 ),
                 self.metrics.layout,
                 styles={
-                    "background-color": "#ffffff",
+                    "background-color": "var(--c-surface)",
                     "border-radius": "8px",
                     "box-shadow": "0 1px 3px rgba(0,0,0,0.1)",
                     "padding": "15px",
-                    "border": "1px solid #e5e7eb",
+                    "border": "1px solid var(--c-border)",
                     "box-sizing": "border-box",
                     "height": "fit-content",
                 },
@@ -171,13 +173,13 @@ _RATES_TOOLTIP = (
 def _rate_badge(label, value, tooltip_note):
     display = "—" if value is None or value != value else f"{value:.1%}"
     return (
-        f"<div style='background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"
+        f"<div style='background:var(--c-inset);border:1px solid var(--c-border);border-radius:8px;"
         f"padding:6px 14px;min-width:96px;'>"
-        f"<div style='font-size:10px;font-weight:700;color:#64748b;"
+        f"<div style='font-size:10px;font-weight:700;color:var(--c-muted);"
         f"text-transform:uppercase;letter-spacing:.5px;'>{label}</div>"
-        f"<div style='font-size:18px;font-weight:700;color:#111827;line-height:1.2;'>"
+        f"<div style='font-size:18px;font-weight:700;color:var(--c-text);line-height:1.2;'>"
         f"{display}</div>"
-        f"<div style='font-size:10px;color:#94a3b8;'>{tooltip_note}</div>"
+        f"<div style='font-size:10px;color:var(--c-faint);'>{tooltip_note}</div>"
         f"</div>"
     )
 
@@ -196,9 +198,9 @@ def _rates_html(ser_df, fer):
     )
 
 _MODEL_COLORS = [
-    ("#eff6ff", "#1d4ed8", "#bfdbfe"),   # blue  — model 0
-    ("#f5f3ff", "#6d28d9", "#ddd6fe"),   # purple — model 1
-    ("#f0fdf4", "#15803d", "#bbf7d0"),   # green  — model 2
+    ("var(--c-blue-bg)", "var(--c-blue-strong)", "var(--c-blue-border)"),   # blue  — model 0
+    ("var(--c-purple-bg)", "var(--c-purple-strong)", "var(--c-purple-border)"),   # purple — model 1
+    ("var(--c-green-bg)", "var(--c-green-strong)", "var(--c-green-border)"),   # green  — model 2
 ]
 
 
@@ -228,12 +230,12 @@ def _f1_badges_html(controler):
             f"<div style='font-weight:700;color:{fg};font-size:11px;margin-bottom:4px;"
             f"text-transform:uppercase;letter-spacing:.5px;'>{name}</div>"
             f"<div style='display:flex;justify-content:space-between;gap:10px;'>"
-            f"<span style='color:#6b7280;'>Train</span>"
-            f"<span style='font-weight:700;color:#111827;'>{train_str}</span>"
+            f"<span style='color:var(--c-muted);'>Train</span>"
+            f"<span style='font-weight:700;color:var(--c-text);'>{train_str}</span>"
             f"</div>"
             f"<div style='display:flex;justify-content:space-between;gap:10px;margin-top:2px;'>"
-            f"<span style='color:#6b7280;'>Test</span>"
-            f"<span style='font-weight:700;color:#111827;'>{test_str}</span>"
+            f"<span style='color:var(--c-muted);'>Test</span>"
+            f"<span style='font-weight:700;color:var(--c-text);'>{test_str}</span>"
             f"</div>"
             f"</div>"
         )
@@ -246,9 +248,20 @@ def _f1_badges_html(controler):
 
 
 def _make_score_table(df):
-    table = pn.widgets.Tabulator(df, disabled=True, theme='site')
+    table = pn.widgets.Tabulator(df, disabled=True, theme='site', stylesheets=[
+        ":host { --c-table-header: var(--c-score-header);"
+        " --c-table-header-text: var(--c-score-header-text); }"
+    ])
     table.style.pipe(_format_score_df)
     return table
+
+
+def _score_shade(score):
+    """Red to green, see-through so that the text stays readable on both themes."""
+    if score != score:
+        return ""
+    r, g, b, _ = matplotlib.colormaps["RdYlGn"](float(score), bytes=True)
+    return f"background-color: rgba({r}, {g}, {b}, 0.35)"
 
 
 def _format_score_df(styler):
@@ -261,7 +274,7 @@ def _format_score_df(styler):
         }
     )
     cols = [c for c in ["recall", "precision", "f1-score"] if c in styler.data.columns]
-    styler.background_gradient(axis=None, vmin=0.0, vmax=1.0, cmap="RdYlGn", subset=cols)
+    styler.map(_score_shade, subset=cols)
     styler.set_properties(**{'font-size': '12px', 'text-align': 'center'})
     return styler
 
@@ -279,13 +292,14 @@ class MetricsView(SubDash):
                 classes = self.controler.classes
                 _p0 = plot_bokeh_confusion_matrix(cm, classes, title=None, scale="linear")
                 _p0.min_border = 10
+                neutral_figure(_p0)
                 bk = pn.pane.Bokeh(_p0)
 
                 def _update(event, cm=cm, classes=classes, bk=bk):
                     scale = "log" if event.new == "Log" else "linear"
                     p = plot_bokeh_confusion_matrix(cm, classes, title=None, scale=scale)
                     p.min_border = 10
-                    bk.object = p
+                    bk.object = neutral_figure(p)
 
                 scale_toggle = pn.widgets.RadioButtonGroup(
                     options=["Linear", "Log"], value="Linear", button_type="default",
@@ -295,7 +309,7 @@ class MetricsView(SubDash):
 
                 heatmap_card = pn.Column(
                     pn.Row(
-                        pn.pane.HTML("<span style='font-size:12px;color:#64748b;font-weight:600;'>Scale</span>"),
+                        pn.pane.HTML("<span style='font-size:12px;color:var(--c-muted);font-weight:600;'>Scale</span>"),
                         scale_toggle,
                         custom_tooltip(_CM_TOOLTIP, direction="right", margin=(0, 0, 0, 6)),
                         align="center", margin=(0, 0, 6, 0),
@@ -310,7 +324,7 @@ class MetricsView(SubDash):
                 summary_idx = [i for i in df.index if i in _SUMMARY_ROWS]
                 class_idx   = [i for i in df.index if i not in _SUMMARY_ROWS]
 
-                _header_style = "font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;"
+                _header_style = "font-size:11px;font-weight:700;color:var(--c-muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;"
                 tooltip = custom_tooltip(_REPORT_TOOLTIP, direction="right", margin=(0, 0, 0, 6))
 
                 stats_card = pn.Column(
@@ -369,7 +383,7 @@ class RepertoireView(SubDash):
         self.select_left.param.watch(self.on_select_left, "value")
 
         _desc = pn.pane.HTML(
-            "<div style='color:#6b7280; font-size:12px; margin-bottom:8px;'>"
+            "<div style='color:var(--c-muted); font-size:12px; margin-bottom:8px;'>"
             "Browse audio examples per class. The spectrogram shows the segment in context "
             "(dashed lines mark onset/offset). Two players per sample: "
             "<b>context window</b> (~1s around the segment), then <b>exact segment</b> only."
@@ -398,7 +412,7 @@ class RepertoireView(SubDash):
     @staticmethod
     def _placeholder():
         return pn.pane.HTML(
-            "<div style='color:#9ca3af;font-size:13px;padding:20px;text-align:center;'>"
+            "<div style='color:var(--c-faint);font-size:13px;padding:20px;text-align:center;'>"
             "Select a class above to load samples."
             "</div>"
         )
@@ -446,7 +460,7 @@ class SampleView(SubDash):
             self._next_btn = pn.widgets.Button(name=">", width=32, height=30, button_type="default", margin=(0, 4))
             self._page_input = pn.widgets.IntInput(value=1, width=48, height=30, margin=(0, 2))
             self._total_label = pn.pane.HTML(
-                f"<span style='font-size:13px;color:#374151;'>/ {self._n_pages}</span>",
+                f"<span style='font-size:13px;color:var(--c-text-soft);'>/ {self._n_pages}</span>",
                 align="center", margin=(0, 6),
             )
             self._error_msg = pn.pane.HTML("", margin=(4, 0, 0, 0))
@@ -464,23 +478,23 @@ class SampleView(SubDash):
 
     def _make_cards(self, df, offset=0):
         if df.empty:
-            return [pn.pane.HTML("<div style='color:#9ca3af;font-size:13px;padding:20px;text-align:center;'>No samples available.</div>")]
+            return [pn.pane.HTML("<div style='color:var(--c-faint);font-size:13px;padding:20px;text-align:center;'>No samples available.</div>")]
         specs = self.controler.load_repertoire(df)
         sampling_rate = self.controler.config.transforms.audio.sampling_rate
         views = []
         for i, sp in enumerate(specs):
             visual_block = pn.Row(
-                pn.pane.Markdown(f"**#{offset+i+1}**", styles={'font-size': '11px', 'color': '#6b7280'}, width=30, align='center'),
+                pn.pane.Markdown(f"**#{offset+i+1}**", styles={'font-size': '11px', 'color': 'var(--c-muted)'}, width=30, align='center'),
                 pn.pane.Matplotlib(sp[0], format="png", dpi=200, tight=True, sizing_mode="stretch_width", height=100),
                 sizing_mode="stretch_width",
                 styles={"min-width": "120px", "max-width": "320px"},
                 margin=(0, 10, 0, 0),
             )
             audio_block = pn.Column(
-                pn.pane.HTML("<span style='font-size:10px;color:#6b7280;'>🔊 Context window (~1s around segment)</span>"),
+                pn.pane.HTML("<span style='font-size:10px;color:var(--c-muted);'>🔊 Context window (~1s around segment)</span>"),
                 pn.pane.Audio(sp[1], sample_rate=round(sampling_rate), height=35, sizing_mode="stretch_width"),
                 pn.Spacer(height=3),
-                pn.pane.HTML("<span style='font-size:10px;color:#6b7280;'>🎯 Exact segment only</span>"),
+                pn.pane.HTML("<span style='font-size:10px;color:var(--c-muted);'>🎯 Exact segment only</span>"),
                 pn.pane.Audio(sp[2], sample_rate=round(sampling_rate), height=35, sizing_mode="stretch_width"),
                 sizing_mode="stretch_width",
             )
@@ -527,7 +541,7 @@ class SampleView(SubDash):
             self._render_page(val - 1)
         else:
             self._error_msg.object = (
-                f"<span style='color:#ef4444;font-size:11px;'>"
+                f"<span style='color:var(--c-red);font-size:11px;'>"
                 f"Please enter a page number between 1 and {self._n_pages}.</span>"
             )
 
@@ -538,7 +552,7 @@ class CorrectorView(SubDash):
         self.layout = self.build_display()
 
     def build_display(self):
-        info = pn.pane.Markdown("Rename classes to merge them.", styles={'font-size': '13px', 'color': '#6b7280'})
+        info = pn.pane.Markdown("Rename classes to merge them.", styles={'font-size': '13px', 'color': 'var(--c-muted)'})
         self.grid = pn.FlexBox(justify_content='center', gap=10)
         
         silence_tag = self.controler.config.transforms.annots.silence_tag

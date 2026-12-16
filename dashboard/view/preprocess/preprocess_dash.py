@@ -30,19 +30,19 @@ PREPROCESS_CSS = """
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 .selector-bar {
-    background: white;
+    background: var(--c-surface);
     padding: 10px 15px;
     border-radius: 6px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     margin-bottom: 15px;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 .dashboard-col {
-    background-color: #ffffff;
+    background-color: var(--c-surface);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     padding: 15px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--c-border);
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -52,9 +52,9 @@ PREPROCESS_CSS = """
 .col-header {
     font-size: 16px;
     font-weight: 700;
-    color: #1f2937;
+    color: var(--c-text);
     margin-bottom: 15px;
-    border-bottom: 2px solid #f3f4f6;
+    border-bottom: 2px solid var(--c-border);
     padding-bottom: 8px;
     text-transform: uppercase;
     flex-shrink: 0;
@@ -67,8 +67,8 @@ PREPROCESS_CSS = """
     padding-bottom: 20px;
 }
 .sample-card {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background-color: var(--c-inset);
+    border: 1px solid var(--c-border);
     border-radius: 6px;
     margin-bottom: 15px;
     overflow: hidden;
@@ -82,33 +82,33 @@ PREPROCESS_CSS = """
 .corrector-input input {
     text-align: center;
     font-size: 13px;
-    color: #374151;
+    color: var(--c-text-soft);
     font-weight: 500;
     background: transparent;
     max-width: 100%;
     box-sizing: border-box;
 }
 .selector-card {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 6px;
     padding: 5px;
     transition: all 0.2s;
     cursor: pointer;
 }
 .selector-card:hover {
-    border-color: #3b82f6;
+    border-color: var(--c-blue-border);
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 .stats-container {
-    background-color: white;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 8px;
     padding: 15px;
 }
 .sample-row-card {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    background-color: var(--c-surface);
+    border: 1px solid var(--c-border);
     border-radius: 8px;
     padding: 15px;
     margin-bottom: 15px;
@@ -162,20 +162,20 @@ class PreprocessDashboard(SubDash):
             height=34,
             stylesheets=["""
                 button.bk-btn {
-                    background-color: #dcfce7 !important;
-                    color: #166534 !important;
-                    border: 1px solid #86efac !important;
+                    background-color: var(--c-green-bg-strong) !important;
+                    color: var(--c-green-strong) !important;
+                    border: 1px solid var(--c-green-border) !important;
                     font-weight: bold !important;
                     border-radius: 6px !important;
                     font-size: 13px !important;
                 }
                 button.bk-btn:hover {
-                    background-color: #bbf7d0 !important;
+                    background-color: var(--c-green-bg-hover) !important;
                 }
             """],
         )
         self.export_msg = pn.pane.Markdown(
-            "", styles={"font-size": "12px", "color": "#166534"}, visible=False
+            "", styles={"font-size": "12px", "color": "var(--c-green-strong)"}, visible=False
         )
         self.export_btn.on_click(self._on_click_export)
 
@@ -192,7 +192,7 @@ class PreprocessDashboard(SubDash):
             ),
             pn.Column(
                 pn.pane.HTML(
-                    "<span style='font-size:11px;color:#6b7280;font-weight:600;"
+                    "<span style='font-size:11px;color:var(--c-muted);font-weight:600;"
                     "text-transform:uppercase;letter-spacing:0.6px;'>Output folder</span>",
                     margin=(0, 0, 3, 0),
                 ),
@@ -240,7 +240,7 @@ class PreprocessDashboard(SubDash):
             self.sidebar,
             main_content,
             sizing_mode="stretch_both",
-            background="#f8fafc",
+            background="var(--c-page)",
         )
 
     def _toggle_btn_css(self, opened=False):
@@ -277,7 +277,7 @@ class PreprocessDashboard(SubDash):
             self.trim_toggle_btn,
             pn.pane.Markdown(
                 f"Current silence ratio: **{ratio_str}**",
-                styles={"font-size": "13px", "color": "#374151"},
+                styles={"font-size": "13px", "color": "var(--c-text-soft)"},
                 align="center",
                 margin=(0, 0, 0, 12),
             ),
@@ -311,7 +311,7 @@ class PreprocessDashboard(SubDash):
         )
         self.trim_status = pn.pane.Markdown(
             "",
-            styles={"font-size": "12px", "color": "#6b7280"},
+            styles={"font-size": "12px", "color": "var(--c-muted)"},
             visible=False,
         )
         self.trim_expanded = pn.Column(
@@ -323,7 +323,7 @@ class PreprocessDashboard(SubDash):
             ),
             pn.pane.Markdown(
                 f"Recommended silence ratio: **{recommended_ratio:.2f}%**",
-                styles={"font-size": "13px", "color": "#374151"},
+                styles={"font-size": "13px", "color": "var(--c-text-soft)"},
                 margin=(0, 0, 0, 12),
             ),
 
@@ -359,7 +359,7 @@ class PreprocessDashboard(SubDash):
             pn.pane.Markdown(
                 "One mel spectrogram per class. sample closest to the median duration of the class is displayed. " \
                 "Vertical axis: frequency (Hz); Horizontal axis: time (sec)",
-                styles={"font-size": "13px", "color": "#374151"},
+                styles={"font-size": "13px", "color": "var(--c-text-soft)"},
                 align="center",
                 margin=(0, 0, 0, 12),
                 sizing_mode="stretch_width",
@@ -377,7 +377,7 @@ class PreprocessDashboard(SubDash):
         )
         self.spec_status = pn.pane.Markdown(
             "",
-            styles={"font-size": "12px", "color": "#6b7280"},
+            styles={"font-size": "12px", "color": "var(--c-muted)"},
             visible=False,
         )
         self.spec_grid = pn.FlexBox(
@@ -462,10 +462,10 @@ class PreprocessDashboard(SubDash):
                                     margin=(6, 0, 4, 0),
                                 ),
                                 styles={
-                                    "border": "1px solid #e5e7eb",
+                                    "border": "1px solid var(--c-border)",
                                     "border-radius": "6px",
                                     "padding": "8px",
-                                    "background": "#f8fafc",
+                                    "background": "var(--c-inset)",
                                 },
                                 width=420,
                             )
@@ -475,7 +475,7 @@ class PreprocessDashboard(SubDash):
                         self.spec_grid.append(
                             pn.pane.Markdown(
                                 f"**{cls}**: _error_",
-                                styles={"font-size": "11px", "color": "#dc2626"},
+                                styles={"font-size": "11px", "color": "var(--c-red)"},
                                 width=420,
                             )
                         )
@@ -502,12 +502,12 @@ class PreprocessDashboard(SubDash):
             out_dir = self.export_dir_input.value.strip() or None
             self.controler.export_corpus(output_dir=out_dir)
             self.export_msg.object = "Exported!"
-            self.export_msg.styles = {"font-size": "12px", "color": "#166534"}
+            self.export_msg.styles = {"font-size": "12px", "color": "var(--c-green-strong)"}
             self.export_msg.visible = True
         except Exception as e:
             logger.error(f"Export failed: {e}")
             self.export_msg.object = f"Error: {e}"
-            self.export_msg.styles = {"font-size": "12px", "color": "#be123c"}
+            self.export_msg.styles = {"font-size": "12px", "color": "var(--c-red-strong)"}
             self.export_msg.visible = True
 
     def _on_class_merged(self, corrections):
@@ -601,7 +601,7 @@ class CorrectorView(SubDash):
     def build_display(self):
         info = pn.pane.Markdown(
             "Rename classes to merge them.",
-            styles={"font-size": "13px", "color": "#6b7280"},
+            styles={"font-size": "13px", "color": "var(--c-muted)"},
         )
         self.grid = pn.FlexBox(justify_content="center", gap=10)
         silence_tag = self.controler.config.transforms.annots.silence_tag
@@ -669,7 +669,7 @@ class RepertoireView(SubDash):
         self.select_left.param.watch(self.on_select_left, "value")
 
         _desc = pn.pane.HTML(
-            "<div style='color:#6b7280; font-size:12px; margin-bottom:8px;'>"
+            "<div style='color:var(--c-muted); font-size:12px; margin-bottom:8px;'>"
             "Browse audio examples per class. The spectrogram shows the segment in context "
             "(dashed lines mark onset/offset). Two players per sample: "
             "<b>context window</b> (~1s around the segment), then <b>exact segment</b> only."
@@ -697,7 +697,7 @@ class RepertoireView(SubDash):
     @staticmethod
     def _placeholder():
         return pn.pane.HTML(
-            "<div style='color:#9ca3af;font-size:13px;padding:20px;text-align:center;'>"
+            "<div style='color:var(--c-faint);font-size:13px;padding:20px;text-align:center;'>"
             "Select a class above to load samples."
             "</div>"
         )
@@ -750,7 +750,7 @@ class SampleView(SubDash):
             visual_block = pn.Row(
                 pn.pane.Markdown(
                     f"**#{i+1}**",
-                    styles={"font-size": "11px", "color": "#6b7280"},
+                    styles={"font-size": "11px", "color": "var(--c-muted)"},
                     width=30,
                     align="center",
                 ),
@@ -766,10 +766,10 @@ class SampleView(SubDash):
                 margin=(0, 10, 0, 0),
             )
             audio_block = pn.Column(
-                pn.pane.HTML("<span style='font-size:10px;color:#6b7280;'>🔊 Context window (~1s around segment)</span>"),
+                pn.pane.HTML("<span style='font-size:10px;color:var(--c-muted);'>🔊 Context window (~1s around segment)</span>"),
                 pn.pane.Audio(sp[1], sample_rate=round(sampling_rate), height=35, sizing_mode="stretch_width"),
                 pn.Spacer(height=3),
-                pn.pane.HTML("<span style='font-size:10px;color:#6b7280;'>🎯 Exact segment only</span>"),
+                pn.pane.HTML("<span style='font-size:10px;color:var(--c-muted);'>🎯 Exact segment only</span>"),
                 pn.pane.Audio(sp[2], sample_rate=round(sampling_rate), height=35, sizing_mode="stretch_width"),
                 pn.Spacer(height=8),
                 sizing_mode="stretch_width",
@@ -811,10 +811,10 @@ class CorrectionTool(SubDash):
         self.selector_area = pn.Column(
             scroll=True,
             styles={
-                "background": "#f8f9fa",
+                "background": "var(--c-inset)",
                 "padding": "15px",
                 "border-radius": "8px",
-                "border": "1px solid #dee2e6",
+                "border": "1px solid var(--c-border)",
             },
             sizing_mode="stretch_width",
         )
@@ -849,7 +849,7 @@ class CorrectionTool(SubDash):
             bar_color="primary",
         )
         self.stats_status = pn.pane.Markdown(
-            "", styles={"font-size": "11px", "color": "#6b7280"}, visible=False
+            "", styles={"font-size": "11px", "color": "var(--c-muted)"}, visible=False
         )
         self.stats_dashboard = self.build_stats_layout()
         self.save_btn = pn.widgets.Button(
@@ -859,7 +859,7 @@ class CorrectionTool(SubDash):
             disabled=True,
         )
         self.save_btn.on_click(self.on_click_save)
-        self.save_msg = pn.pane.HTML(styles=dict(color="green", background="white"), visible=False)
+        self.save_msg = pn.pane.HTML(styles=dict(color="var(--c-green)", background="var(--c-surface)"), visible=False)
         self.sample_container = pn.Column(
             pn.pane.Alert(
                 "Select a class above to inspect samples.", alert_type="light"
@@ -1584,7 +1584,7 @@ class SingleSampleRow(SubDash):
 
         self.number_pane = pn.pane.Markdown(
             f"**#{display_num}**",
-            styles={'font-size': '16px', 'color': '#9ca3af', 'text-align': 'right'},
+            styles={'font-size': '16px', 'color': 'var(--c-faint)', 'text-align': 'right'},
             width=40, align='center', margin=(0, 10, 0, 0)
         )
 
@@ -1601,21 +1601,21 @@ class SingleSampleRow(SubDash):
 
         self.text_input = pn.widgets.TextInput(placeholder="Correction", width=140, margin=(5, 0))
         self.text_input.param.watch(self.on_correction_notify, "value")
-        self.label_status = pn.pane.Markdown("", styles={"font-size": "11px", "color": "orange"})
+        self.label_status = pn.pane.Markdown("", styles={"font-size": "11px", "color": "var(--c-amber)"})
 
         self.edit_btn = pn.widgets.Button(
             name="Edit boundaries", button_type="primary",
             width=140, height=30, margin=(4, 0, 0, 0),
             stylesheets=["""
                 button.bk-btn {
-                    background-color: #2563eb !important;
-                    border-color: #2563eb !important;
+                    background-color: var(--c-edit) !important;
+                    border-color: var(--c-edit) !important;
                     color: #ffffff !important;
                     font-weight: 600 !important;
                     font-size: 12px !important;
                     border-radius: 6px !important;
                 }
-                button.bk-btn:hover { background-color: #1d4ed8 !important; }
+                button.bk-btn:hover { background-color: var(--c-edit-hover) !important; }
             """],
         )
         self.edit_btn.on_click(self._open_bounds_editor)
@@ -1653,7 +1653,7 @@ class SingleSampleRow(SubDash):
         except Exception as error:
             logger.exception("Could not open the bounds editor")
             self.bounds_status.object = (
-                f"<span style='color:#dc2626;'>Editor error: {error}</span>"
+                f"<span style='color:var(--c-red);'>Editor error: {error}</span>"
             )
             return
         self.parent.open_modal(editor.layout)
@@ -1707,7 +1707,7 @@ class SingleSampleRow(SubDash):
         self._refresh_thumbnail(*self.bounds_correction)
         self.stats.set_duration(bounds[1] - bounds[0])
         self.bounds_status.object = (
-            f"<span style='color:#16a34a;'>bounds "
+            f"<span style='color:var(--c-green);'>bounds "
             f"{bounds[0]:.3f}–{bounds[1]:.3f} s pending</span>"
         )
         if not self.bounds_corrected:
@@ -1717,7 +1717,7 @@ class SingleSampleRow(SubDash):
 
     def set_focused(self, focused):
         self.layout.css_classes = ["sample-card", "sample-focus"] if focused else ["sample-card"]
-        self.layout.styles = {"outline": "3px solid #f59e0b"} if focused else {}
+        self.layout.styles = {"outline": "3px solid var(--c-amber-border)"} if focused else {}
 
     @property
     def correction(self):

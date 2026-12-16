@@ -26,6 +26,8 @@ from bokeh.plotting import figure
 
 from canapy.plots import segment_melspectrogram_data
 
+from .theme import neutral_figure
+
 logger = logging.getLogger("canapy-dashboard")
 
 MARGIN_S = 0.5
@@ -45,7 +47,7 @@ MODAL_CSS = """
 .bounds-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.55);
+    background: var(--c-backdrop);
     z-index: 9998;
 }
 .bounds-modal {
@@ -57,7 +59,8 @@ MODAL_CSS = """
     max-width: 1200px;
     max-height: 90vh;
     overflow: auto;
-    background: #ffffff;
+    background: var(--c-overlay);
+    border: 1px solid var(--c-border);
     border-radius: 10px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     padding: 18px 22px 14px 22px;
@@ -121,7 +124,7 @@ handles.data = {
 readout.text = (
     "<span style='font-family:monospace;font-size:14px;'>onset <b>" +
     onset.toFixed(3) + "</b> s &nbsp;&nbsp; offset <b>" + offset.toFixed(3) +
-    "</b> s &nbsp;&nbsp; <span style='color:#6b7280;'>(" +
+    "</b> s &nbsp;&nbsp; <span style='color:var(--c-muted);'>(" +
     (offset - onset).toFixed(3) + " s)</span></span>"
 );
 """
@@ -164,6 +167,7 @@ class BoundsEditor:
             tools="xwheel_zoom,reset", toolbar_location="right",
             x_axis_label="seconds",
         )
+        neutral_figure(self.figure)
         self.figure.yaxis.visible = False
         self.figure.grid.visible = False
         self.spectrogram = ColumnDataSource(data=dict(
@@ -258,7 +262,7 @@ class BoundsEditor:
 
     def _refresh_view_label(self):
         self.view_label.object = (
-            f"<span style='font-size:12px;color:#6b7280;'>"
+            f"<span style='font-size:12px;color:var(--c-muted);'>"
             f"± {self.margin_s:.2f} s around the segment</span>"
         )
         self.wider_btn.disabled = self.margin_s >= MARGIN_MAX_S
@@ -284,9 +288,9 @@ class BoundsEditor:
         self._refresh_view_label()
 
         header = pn.pane.HTML(
-            f"<div style='font-size:15px;font-weight:700;color:#111827;'>"
-            f"Edit boundaries — <span style='color:#2563eb;'>{row_data.label}</span></div>"
-            f"<div style='font-size:12px;color:#6b7280;margin-top:2px;'>"
+            f"<div style='font-size:15px;font-weight:700;color:var(--c-text);'>"
+            f"Edit boundaries — <span style='color:var(--c-blue);'>{row_data.label}</span></div>"
+            f"<div style='font-size:12px;color:var(--c-muted);margin-top:2px;'>"
             f"Drag a green handle to move one boundary, the blue one to shift "
             f"the whole segment.</div>",
             sizing_mode="stretch_width",
@@ -338,7 +342,7 @@ class BoundsEditor:
         self.readout.text = (
             f"<span style='font-family:monospace;font-size:14px;'>"
             f"onset <b>{onset:.3f}</b> s &nbsp;&nbsp; offset <b>{offset:.3f}</b> s "
-            f"&nbsp;&nbsp; <span style='color:#6b7280;'>({offset - onset:.3f} s)</span></span>"
+            f"&nbsp;&nbsp; <span style='color:var(--c-muted);'>({offset - onset:.3f} s)</span></span>"
         )
         self.warning.object = self._overlap_warning(onset, offset)
 
@@ -352,7 +356,7 @@ class BoundsEditor:
             return ""
         names = ", ".join(sorted({str(other.label) for other in crossed}))
         return (
-            f"<span style='color:#d97706;font-size:12px;'>Overlaps {names}. "
+            f"<span style='color:var(--c-amber);font-size:12px;'>Overlaps {names}. "
             f"This segment takes precedence: {names} will be trimmed back to "
             f"its edge, or dropped if it is covered entirely.</span>"
         )
@@ -361,7 +365,7 @@ class BoundsEditor:
         onset, offset = self.bounds()
         if offset - onset <= 0:
             self.warning.object = (
-                "<span style='color:#dc2626;font-size:12px;'>"
+                "<span style='color:var(--c-red);font-size:12px;'>"
                 "A segment cannot end before it starts.</span>"
             )
             return

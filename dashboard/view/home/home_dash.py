@@ -24,26 +24,26 @@ POWERED_BY_HTML = """
     gap: 10px;
     padding-top: 14px;
     margin-top: 14px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--c-border);
     font-size: 12px;
-    color: #94a3b8;
+    color: var(--c-faint);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 ">
     <span style="letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600;">Powered by</span>
     <a href="https://reservoirpy.readthedocs.io/" target="_blank" style="
         display: inline-flex; align-items: center; gap: 5px;
-        background: #eff6ff; color: #3b82f6;
+        background: var(--c-blue-bg); color: var(--c-blue);
         padding: 3px 10px; border-radius: 99px;
         font-weight: 600; font-size: 12px;
-        text-decoration: none; border: 1px solid #bfdbfe;
+        text-decoration: none; border: 1px solid var(--c-blue-border);
         transition: background 0.15s;
     ">⚡ ReservoirPy</a>
     <a href="https://crowsetta.readthedocs.io/" target="_blank" style="
         display: inline-flex; align-items: center; gap: 5px;
-        background: #f0fdf4; color: #16a34a;
+        background: var(--c-green-bg); color: var(--c-green);
         padding: 3px 10px; border-radius: 99px;
         font-weight: 600; font-size: 12px;
-        text-decoration: none; border: 1px solid #bbf7d0;
+        text-decoration: none; border: 1px solid var(--c-green-border);
         transition: background 0.15s;
     ">🐦 Crowsetta</a>
 </div>
@@ -90,7 +90,7 @@ Not entirely: Canapy needs a small set of hand-labeled recordings to learn from;
 
 **I have recordings from multiple species. Do I need to start from scratch each time?**
 
-Yes, one model is trained per species (or per individual if vocalizations vary greatly). However, Canapy comes with pre-configured presets for several well-studied species: canary, Bengalese finch, zebra finch, mouse, infant marmoset, and soon more. If your species is on the list, you start with a solid baseline right away.
+Yes, one model is trained per species (or per individual if vocalizations vary greatly). However, Canapy comes with pre-configured presets for several well-studied species: canary, Bengalese finch, zebra finch, mouse, marmoset, and soon more. If your species is on the list, you start with a solid baseline right away.
 
 ---
 
@@ -110,22 +110,22 @@ HOME_CSS = """
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 .home-section {
-    background: #f8fafc;
+    background: var(--c-inset);
     border-radius: 10px;
     padding: 24px 28px;
     margin-bottom: 16px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--c-border);
 }
 .home-welcome {
-    background: #ffffff;
+    background: var(--c-surface);
     border-radius: 10px;
     padding: 24px 28px;
     margin-bottom: 16px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--c-border);
 }
 .home-workdir-callout {
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-    border: 2px solid #f59e0b;
+    background: linear-gradient(135deg, var(--c-amber-bg) 0%, var(--c-amber-bg-strong) 100%);
+    border: 2px solid var(--c-amber-border);
     border-radius: 14px;
     padding: 26px 30px;
     margin-bottom: 20px;
@@ -137,9 +137,9 @@ HOME_CSS = """
     50%      { box-shadow: 0 6px 28px rgba(245, 158, 11, 0.55); }
 }
 .home-workdir-set {
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    border-left: 4px solid #22c55e;
+    background: var(--c-green-bg);
+    border: 1px solid var(--c-green-border);
+    border-left: 4px solid var(--c-green);
     border-radius: 10px;
     padding: 12px 18px;
     margin-bottom: 16px;
@@ -157,7 +157,7 @@ def _collapsible_section(title, content_md, collapsed=True):
                 text-align: left;
                 font-size: 15px;
                 font-weight: 700;
-                color: #1e293b;
+                color: var(--c-text);
                 background: transparent;
                 border: none;
                 padding: 0;
@@ -167,7 +167,7 @@ def _collapsible_section(title, content_md, collapsed=True):
                 content: "{'▶' if collapsed else '▼'}";
                 font-size: 11px;
                 margin-right: 8px;
-                color: #6b7280;
+                color: var(--c-muted);
             }}
         """],
     )
@@ -180,13 +180,13 @@ def _collapsible_section(title, content_md, collapsed=True):
 
     OPEN_CSS = """
         :host button { text-align: left; font-size: 15px; font-weight: 700;
-            color: #1e293b; background: transparent; border: none; padding: 0; cursor: pointer; }
-        :host button::before { content: "▼"; font-size: 11px; margin-right: 8px; color: #6b7280; }
+            color: var(--c-text); background: transparent; border: none; padding: 0; cursor: pointer; }
+        :host button::before { content: "▼"; font-size: 11px; margin-right: 8px; color: var(--c-muted); }
     """
     CLOSED_CSS = """
         :host button { text-align: left; font-size: 15px; font-weight: 700;
-            color: #1e293b; background: transparent; border: none; padding: 0; cursor: pointer; }
-        :host button::before { content: "▶"; font-size: 11px; margin-right: 8px; color: #6b7280; }
+            color: var(--c-text); background: transparent; border: none; padding: 0; cursor: pointer; }
+        :host button::before { content: "▶"; font-size: 11px; margin-right: 8px; color: var(--c-muted); }
     """
 
     def on_toggle(event):
@@ -211,12 +211,11 @@ class HomeDashboard(SubDash):
 
         self.sidebar = SideBar(self, "Home")
 
-        logo = pn.pane.PNG(
-            str(_IMAGES_DIR / "logo_canapy_detailled.png"),
-            height=250,
-            align="center",
-            margin=(40, 0, 50, 0),
-        )
+        logo = pn.Row(*(
+            pn.pane.PNG(str(_IMAGES_DIR / file), height=250, css_classes=[css_class])
+            for file, css_class in (("logo_canapy_detailled.png", "theme-light-only"),
+                                    ("logo_canapy_detailled_dark.png", "theme-dark-only"))
+        ), align="center", margin=(40, 0, 50, 0))
 
         welcome_section = pn.Column(
             pn.pane.Markdown(WELCOME_TEXT, sizing_mode="stretch_width"),
@@ -265,10 +264,10 @@ class HomeDashboard(SubDash):
             change_btn = pn.widgets.Button(
                 name="Change", width=90, height=32,
                 stylesheets=[
-                    "button.bk-btn { background:#ffffff !important; color:#15803d !important; "
-                    "border:1px solid #86efac !important; font-weight:600 !important; "
+                    "button.bk-btn { background:var(--c-surface) !important; color:var(--c-green-strong) !important; "
+                    "border:1px solid var(--c-green-border) !important; font-weight:600 !important; "
                     "font-size:12px !important; border-radius:7px !important; box-shadow:none !important; } "
-                    "button.bk-btn:hover { background:#f0fdf4 !important; }"
+                    "button.bk-btn:hover { background:var(--c-green-bg) !important; }"
                 ],
                 align="center",
             )
@@ -279,8 +278,8 @@ class HomeDashboard(SubDash):
                     "<span style='font-size:20px;'>📂</span>"
                     "<div style='line-height:1.35;'>"
                     "<span style='font-size:11px;font-weight:700;text-transform:uppercase;"
-                    "letter-spacing:0.05em;color:#16a34a;'>✓ Working directory</span><br>"
-                    f"<code style='font-size:13px;color:#374151;'>{c.working_directory}</code>"
+                    "letter-spacing:0.05em;color:var(--c-green);'>✓ Working directory</span><br>"
+                    f"<code style='font-size:13px;color:var(--c-text-soft);'>{c.working_directory}</code>"
                     "</div></div>",
                     sizing_mode="stretch_width",
                     align="center",
@@ -298,7 +297,7 @@ class HomeDashboard(SubDash):
             placeholder="Path to your working directory...",
             sizing_mode="stretch_width",
             stylesheets=[
-                "input { border:2px solid #f59e0b !important; border-radius:8px !important; "
+                "input { border:2px solid var(--c-amber-border) !important; border-radius:8px !important; "
                 "font-size:14px !important; padding:8px 10px !important; }"
             ],
         )
@@ -323,11 +322,11 @@ class HomeDashboard(SubDash):
             pn.pane.HTML(
                 "<div style='display:flex;align-items:center;gap:10px;'>"
                 "<span style='font-size:13px;font-weight:800;text-transform:uppercase;"
-                "letter-spacing:0.06em;color:#b45309;background:#fde68a;"
+                "letter-spacing:0.06em;color:var(--c-amber-strong);background:var(--c-amber-bg-strong);"
                 "padding:4px 10px;border-radius:999px;'>🔒 Action required</span></div>"
-                "<div style='font-size:22px;font-weight:800;color:#78350f;margin-top:12px;'>"
+                "<div style='font-size:22px;font-weight:800;color:var(--c-amber-strong);margin-top:12px;'>"
                 "Choose a working directory</div>"
-                "<div style='font-size:14px;color:#92400e;margin-top:8px;line-height:1.5;'>"
+                "<div style='font-size:14px;color:var(--c-amber-strong);margin-top:8px;line-height:1.5;'>"
                 "Canapy stores everything here: "
                 "trained models, exported annotations, and the "
                 "<code>config/</code> folder with species presets and your exported "
@@ -350,14 +349,14 @@ class HomeDashboard(SubDash):
         path = self._workdir_input.value.strip()
         if not path:
             self._workdir_msg.object = (
-                "<span style='font-size:12px;color:#dc2626;'>Please enter a directory path.</span>"
+                "<span style='font-size:12px;color:var(--c-red);'>Please enter a directory path.</span>"
             )
             return
         try:
             self.controler.set_working_directory(path)
         except OSError as e:
             self._workdir_msg.object = (
-                f"<span style='font-size:12px;color:#dc2626;'>Could not use this directory: {e}</span>"
+                f"<span style='font-size:12px;color:var(--c-red);'>Could not use this directory: {e}</span>"
             )
             return
         # Re-render Home: the sidebar unlocks now that a working directory is set.
